@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Raw data (~120 MB) and the local warehouse are rebuilt by `python -m pipeline.run_all`
+data/raw/*
+!data/raw/.gitkeep
+data/warehouse/
+
+# data/app/*.parquet IS committed: the deployed web app reads it.
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Streamlit secrets (none are needed, but never commit them)
+.streamlit/secrets.toml

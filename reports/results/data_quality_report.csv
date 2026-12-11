@@ -1,0 +1,20 @@
+check,severity,status,failing_rows,description
+orders_primary_key_unique,error,PASS,0,Each order_id appears once in fact_orders
+order_items_primary_key_unique,error,PASS,0,"(order_id, order_item_id) is unique"
+customers_primary_key_unique,error,PASS,0,Each real customer appears once in dim_customers
+no_orders_lost_in_model,error,PASS,0,Every raw order made it into fact_orders (the customer join lost nothing)
+no_items_lost_in_model,error,PASS,0,Every raw order item made it into fact_order_items
+revenue_reconciles_to_source,error,PASS,0,Item value in the model equals price + freight in the raw file (to the cent)
+order_value_matches_items,error,PASS,0,Order-level value equals the sum of its items
+no_negative_money,error,PASS,0,No negative prices or freight
+purchase_timestamp_present,error,PASS,0,Every order has a purchase timestamp
+review_score_in_range,error,PASS,0,Review scores are between 1 and 5
+customer_state_known,error,PASS,0,Every customer state exists in dim_states
+delivered_without_date,warn,WARN,8,Orders marked delivered but missing a delivery date (excluded from delivery metrics)
+delivered_before_carrier_pickup,warn,WARN,23,Customer delivery date earlier than carrier pickup (bad timestamps in source)
+duplicate_reviews_per_order,warn,WARN,547,Orders with more than one review (model keeps the latest)
+payment_differs_from_order_value,warn,WARN,247,"Valid orders where payments differ from price + freight by more than R$1 (interest on instalments, vouchers)"
+orders_without_payment,warn,WARN,1,Orders with no payment record
+valid_orders_without_review,warn,WARN,732,Valid orders with no review score
+products_without_category,warn,WARN,610,"Products with no category (labelled ""Unknown"")"
+geolocation_points_outside_brazil,warn,WARN,42,Raw GPS points dropped because they fall outside Brazil

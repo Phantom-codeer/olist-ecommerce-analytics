@@ -1,0 +1,11 @@
+{
+  "built_at_utc": "2026-12-11T06:07:17+00:00",
+  "source": "Olist Brazilian E-Commerce Public Dataset (Kaggle, CC BY-NC-SA 4.0)",
+  "analysis_start": "2017-01-01",
+  "analysis_end": "2018-08-31",
+  "row_counts": {
+    "orders": 98199,
+    "order_items": 112101,
+    "states": 27
+  }
+}

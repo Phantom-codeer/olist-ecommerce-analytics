@@ -1,0 +1,6 @@
+# Normalise line endings in the repo; keep data and images untouched.
+* text=auto
+*.parquet binary
+*.duckdb binary
+*.jpg binary
+*.png binary

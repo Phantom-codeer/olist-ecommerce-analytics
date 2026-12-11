@@ -1,0 +1,11 @@
+main_payment_type,installment_band,orders,share_of_orders_pct,avg_order_value_brl
+boleto,1 (paid in full),19477,19.89,144.65
+credit_card,1 (paid in full),23675,24.18,100.81
+credit_card,2-3,22344,22.82,135.25
+credit_card,4-6,15921,16.26,182.08
+credit_card,7+,11948,12.2,334.67
+debit_card,1 (paid in full),1512,1.54,140.33
+voucher,1 (paid in full),2830,2.89,107.67
+voucher,2-3,141,0.14,204.82
+voucher,4-6,45,0.05,224.58
+voucher,7+,12,0.01,358.05
