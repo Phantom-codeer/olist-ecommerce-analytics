@@ -113,26 +113,30 @@ def filter_bar() -> Filters:
         st.session_state.setdefault(f"_saved_{key}", value)
     saved = {key: st.session_state[f"_saved_{key}"] for key in _DEFAULTS}
 
-    c1, c2, c3, c4 = st.columns([2.3, 1.6, 1.8, 0.75], vertical_alignment="bottom")
+    st.html('<div class="ph-t">Choose what to look at</div><div class="ph-n">Every page of the case study '
+            'uses these choices. Narrow the months, states or product categories, or press <strong>Show '
+            'everything</strong> to go back.</div>')
+    c1, c2, c3, c4 = st.columns([2.3, 1.6, 1.8, 0.95], vertical_alignment="bottom")
     with c1:
         months = st.select_slider(
-            "Purchase months", options=opts["months"], value=tuple(saved["f_months"]), key="f_months",
+            "Months to include", options=opts["months"], value=tuple(saved["f_months"]), key="f_months",
             format_func=_month_label, on_change=_save, args=("f_months",),
             help="Jan 2017 – Aug 2018 are the complete months. 2016 and Sep–Oct 2018 hold only a handful of orders.",
         )
     with c2:
         states = st.multiselect(
-            "Customer state", options=list(opts["state_names"]), default=saved["f_states"], key="f_states",
+            "Only customers in", options=list(opts["state_names"]), default=saved["f_states"], key="f_states",
             format_func=lambda s: f"{s} · {opts['state_names'][s]}", placeholder="All 27 states",
             on_change=_save, args=("f_states",),
         )
     with c3:
         categories = st.multiselect(
-            "Product category", options=opts["categories"], default=saved["f_categories"], key="f_categories",
-            placeholder="All categories", on_change=_save, args=("f_categories",),
+            "Only these categories", options=opts["categories"], default=saved["f_categories"],
+            key="f_categories", placeholder="All categories", on_change=_save, args=("f_categories",),
         )
     with c4:
-        st.button("Reset", on_click=_reset, width="stretch", help="Back to the default filters")
+        st.button("Show everything", on_click=_reset, width="stretch", help="Back to all months, states and "
+                  "categories")
 
     start_m, end_m = months
     end_year, end_month = int(end_m[:4]), int(end_m[5:])
@@ -142,6 +146,27 @@ def filter_bar() -> Filters:
         states=tuple(sorted(states)),
         categories=tuple(sorted(categories)),
     )
+
+
+def scope(f: Filters) -> list[tuple[str, bool]]:
+    """The active filters as short labels; True marks a filter narrowed from its default."""
+    default_months = (f"{f.start:%Y-%m}", f"{f.end:%Y-%m}") == (DEFAULT_START, DEFAULT_END)
+    names = filter_options()["state_names"]
+    if not f.states:
+        states = ("All states", False)
+    elif len(f.states) <= 3:
+        states = (", ".join(f.states), True)
+    else:
+        states = (f"{len(f.states)} states", True)
+    if not f.categories:
+        cats = ("All categories", False)
+    elif len(f.categories) == 1:
+        cats = (f.categories[0], True)
+    else:
+        cats = (f"{len(f.categories)} categories", True)
+    if len(f.states) == 1:
+        states = (names.get(f.states[0], f.states[0]), True)
+    return [(f"{f.start:%b %Y} – {f.end:%b %Y}", not default_months), states, cats]
 
 
 def describe(f: Filters) -> str:

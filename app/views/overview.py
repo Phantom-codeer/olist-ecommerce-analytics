@@ -6,7 +6,7 @@ import streamlit as st
 
 from lib import queries as q
 from lib.theme import brl, num, pct, stars, palette
-from lib.ui import Kpi, chart, data_view, delta_pct, delta_points, empty_state, kpis
+from lib.ui import Kpi, chart, delta_pct, delta_points, empty_state, findings, kpis, panel_head, sheet
 
 f = st.session_state["filters"]
 P = palette()
@@ -24,30 +24,44 @@ def d_pct(field):
     return delta_pct(k[field], prev[field]) if prev is not None else None
 
 
+monthly = q.monthly(f)
+
+
+def trend(column):
+    return monthly[column].tolist() if len(monthly) >= 3 else []
+
+
 kpis([
-    Kpi("Revenue", brl(k.gmv), d_pct("gmv"),
+    Kpi("Revenue", brl(k.gmv), d_pct("gmv"), trend=trend("gmv"),
         help="Gross merchandise value (GMV): item prices + freight paid by customers, canceled orders excluded."),
-    Kpi("Orders", num(k.orders), d_pct("orders")),
-    Kpi("Customers", num(k.customers), d_pct("customers"),
+    Kpi("Orders", num(k.orders), d_pct("orders"), trend=trend("orders")),
+    Kpi("Customers", num(k.customers), d_pct("customers"), trend=trend("customers"),
         help="Unique people (customer_unique_id), not Olist's per-order customer_id."),
-    Kpi("Avg order value", f"R$ {k.aov:,.2f}", d_pct("aov")),
+    Kpi("Avg order value", f"R$ {k.aov:,.2f}", d_pct("aov"), trend=trend("aov")),
     Kpi("Avg review", stars(k.avg_review),
-        delta_points(k.avg_review, prev.avg_review, unit="★", scale=1, decimals=2) if prev is not None else None),
+        delta_points(k.avg_review, prev.avg_review, unit="★", scale=1, decimals=2) if prev is not None else None,
+        trend=trend("avg_review")),
     Kpi("Late deliveries", pct(k.late_rate),
         delta_points(k.late_rate, prev.late_rate) if prev is not None else None, higher_is_better=False,
+        trend=trend("late_rate"),
         help="Share of delivered orders that arrived after the date promised at checkout."),
-])
-if prev is None:
-    st.caption("Change vs previous period appears when the selected range is 10 months or shorter, "
-               "so the comparison period has complete data.")
+], note=None if prev is not None else
+   "Lines show each month in the selected range. Change vs the previous period appears when the range is "
+   "10 months or shorter, so the comparison period has complete data.")
 
 # ----------------------------------------------------------- trend + insights
-left, right = st.columns([2, 1], gap="large")
-monthly = q.monthly(f)
-with left:
+left, right = st.columns([2, 1], gap="medium")
+with left, sheet():
+    panel_head(f"{st.session_state.get('overview_metric') or 'Revenue'} by month",
+               data=monthly[["month", "orders", "gmv", "customers", "aov", "gmv_mom_growth"]], file_name="monthly.csv",
+               column_config={"month": st.column_config.DateColumn("Month", format="MMM YYYY"),
+                              "gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
+                              "aov": st.column_config.NumberColumn("Avg order value (R$)", format="%.2f"),
+                              "gmv_mom_growth": st.column_config.NumberColumn("Revenue growth vs prior month",
+                                                                              format="percent")})
     metric = st.segmented_control(
         "Monthly trend", ["Revenue", "Orders", "Avg order value", "Customers"],
-        default="Revenue", key="overview_metric",
+        default="Revenue", key="overview_metric", label_visibility="collapsed",
     ) or "Revenue"
     column, fmt = {
         "Revenue": ("gmv", "R$ %{y:,.0f}"), "Orders": ("orders", "%{y:,.0f} orders"),
@@ -56,21 +70,16 @@ with left:
     peak = monthly.loc[monthly[column].idxmax()]
     fig = go.Figure(go.Scatter(
         x=monthly["month"], y=monthly[column], mode="lines+markers",
-        line=dict(color=P.blue, width=2), marker=dict(size=8, color=P.blue, line=dict(color=P.surface, width=2)),
+        line=dict(color=P.primary, width=2), marker=dict(size=8, color=P.primary, line=dict(color=P.surface, width=2)),
+        fill="tozeroy", fillcolor="rgba(14,138,114,0.07)",
         hovertemplate="%{x|%b %Y}<br>" + fmt + "<extra></extra>",
     ))
     fig.add_annotation(x=peak["month"], y=peak[column], text=f"Peak: {peak['month']:%b %Y}",
-                       showarrow=True, arrowhead=0, arrowcolor=P.ink_2, ax=0, ay=-28, font=dict(color=P.ink_2))
-    fig.update_layout(title=f"{metric} by month", hovermode="x unified", yaxis=dict(rangemode="tozero"))
-    chart(fig, height=340)
-    data_view(monthly[["month", "orders", "gmv", "customers", "aov", "gmv_mom_growth"]], file_name="monthly.csv",
-              column_config={"month": st.column_config.DateColumn("Month", format="MMM YYYY"),
-                             "gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
-                             "aov": st.column_config.NumberColumn("Avg order value (R$)", format="%.2f"),
-                             "gmv_mom_growth": st.column_config.NumberColumn("Revenue growth vs prior month", format="percent")})
+                       showarrow=True, arrowhead=0, arrowcolor=P.ink_2, ax=0, ay=-26, font=dict(color=P.ink_2))
+    fig.update_layout(hovermode="x unified", yaxis=dict(rangemode="tozero"))
+    chart(fig, height=330, framed=False)
 
 with right:
-    st.markdown("##### What the data says")
     d = q.delivery_summary(f)
     r = q.repeat_stats(f)
     states = q.states(f)
@@ -101,25 +110,24 @@ with right:
         best = monthly.loc[monthly.gmv.idxmax()]
         insights.append(f"**Best month: {best.month:%B %Y}** with {brl(best.gmv)} in revenue"
                         + (" (Black Friday)." if best.month.month == 11 else "."))
-    for text in insights:
-        st.markdown(f"- {text}")
+    findings(insights)
 
 # -------------------------------------------------------- categories + map
-left, right = st.columns(2, gap="large")
+left, right = st.columns(2, gap="medium")
 with left:
     top = cats.head(10).iloc[::-1]
     fig = go.Figure(go.Bar(
-        x=top["gmv"], y=top["category"], orientation="h", marker_color=P.blue,
+        x=top["gmv"], y=top["category"], orientation="h", marker_color=P.primary,
         customdata=top[["orders", "gmv_share"]],
         hovertemplate="<b>%{y}</b><br>R$ %{x:,.0f}<br>%{customdata[0]:,} orders · "
                       "%{customdata[1]:.1%} of revenue<extra></extra>",
     ))
     fig.update_layout(title="Top 10 categories by revenue", xaxis=dict(showgrid=True, gridcolor=P.grid, tickprefix="R$ "),
-                      yaxis=dict(showgrid=False))
-    chart(fig, height=400)
-    data_view(cats[["category", "orders", "items", "gmv", "gmv_share", "avg_review", "late_rate"]],
-              file_name="categories.csv",
-              column_config={"gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
+                      yaxis=dict(showgrid=False, ticksuffix="  "))
+    chart(fig, height=380, note="All categories, with orders, reviews and late rate, are under Data.",
+          data=cats[["category", "orders", "items", "gmv", "gmv_share", "avg_review", "late_rate"]],
+          file_name="categories.csv",
+          column_config={"gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
                              "gmv_share": st.column_config.NumberColumn("Share", format="percent"),
                              "avg_review": st.column_config.NumberColumn("Avg review", format="%.2f"),
                              "late_rate": st.column_config.NumberColumn("Late rate", format="percent")})
@@ -130,16 +138,16 @@ with right:
         lat=states["lat"], lon=states["lng"], text=states["state"], mode="markers+text",
         textposition="top center", textfont=dict(color=P.ink_2, size=11),
         marker=dict(size=states["gmv"], sizemode="area", sizeref=2.0 * max_gmv / (55 ** 2), sizemin=4,
-                    color=P.blue, opacity=0.75, line=dict(color=P.surface, width=2)),
+                    color=P.primary, opacity=0.75, line=dict(color=P.surface, width=2)),
         customdata=states[["state_name", "gmv", "orders", "late_rate", "avg_review"]],
         hovertemplate="<b>%{customdata[0]}</b><br>R$ %{customdata[1]:,.0f} · %{customdata[2]:,} orders"
                       "<br>Late: %{customdata[3]:.1%} · Review: %{customdata[4]:.2f}★<extra></extra>",
     ))
     fig.update_geos(fitbounds="locations", projection_type="mercator")
-    fig.update_layout(title="Revenue by customer state (bubble size = revenue)", margin=dict(l=0, r=0, t=48, b=0))
-    chart(fig, height=400)
-    data_view(states[["state", "state_name", "region", "orders", "gmv", "customers", "late_rate", "avg_review"]],
-              file_name="states.csv",
-              column_config={"gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
+    fig.update_layout(title="Revenue by customer state", margin=dict(l=0, r=0, b=0))
+    chart(fig, height=380, note="Bubble area is revenue. Hover a state for orders, late rate and review score.",
+          data=states[["state", "state_name", "region", "orders", "gmv", "customers", "late_rate", "avg_review"]],
+          file_name="states.csv",
+          column_config={"gmv": st.column_config.NumberColumn("Revenue (R$)", format="%.0f"),
                              "late_rate": st.column_config.NumberColumn("Late rate", format="percent"),
                              "avg_review": st.column_config.NumberColumn("Avg review", format="%.2f")})

@@ -4,6 +4,12 @@ An analytics project on **~100,000 real orders** from Olist, a Brazilian online 
 It goes from raw CSV files to a cleaned **star-schema warehouse in SQL**, **19 automated data-quality checks**,
 **12 business analyses**, and a **public interactive dashboard** that anyone can open in a browser.
 
+It is also a **tool online sellers can use on their own orders**: upload an export from Shopify, Amazon,
+WooCommerce, Flipkart, Meesho or any spreadsheet, and the **Check your store** page cleans it, estimates profit
+per order, compares months and gives a ranked to-do list. Customer contacts are swapped for codes before any
+analysis and nothing is stored. It is built for Indian stores (₹ lakh/crore, states and PIN codes, Tier 1/2/3
+cities, COD and RTO, the Diwali season) and works for any country.
+
 <!-- After deploying (see "Deploy it for free" below), replace the link on the next line with your app's address. -->
 **Live dashboard:** `https://YOUR-APP-NAME.streamlit.app` · **Findings report:** [reports/findings.md](reports/findings.md)
 
@@ -18,17 +24,18 @@ It goes from raw CSV files to a cleaned **star-schema warehouse in SQL**, **19 a
 1. [The business problem](#1-the-business-problem)
 2. [Key findings](#2-key-findings)
 3. [What the dashboard does](#3-what-the-dashboard-does)
-4. [How it works (architecture)](#4-how-it-works-architecture)
-5. [Project structure: what every file does](#5-project-structure-what-every-file-does)
-6. [Data cleaning and modelling decisions](#6-data-cleaning-and-modelling-decisions)
-7. [Run it on your computer](#7-run-it-on-your-computer)
-8. [Deploy it for free (public link)](#8-deploy-it-for-free-public-link)
-9. [How the project was built, step by step](#9-how-the-project-was-built-step-by-step)
-10. [Explaining it in an interview](#10-explaining-it-in-an-interview)
-11. [Resume bullets](#11-resume-bullets)
-12. [Glossary](#12-glossary)
-13. [Limitations and next steps](#13-limitations-and-next-steps)
-14. [Credits and license](#14-credits-and-license)
+4. [Check your own store (India-ready)](#4-check-your-own-store-india-ready)
+5. [How it works (architecture)](#5-how-it-works-architecture)
+6. [Project structure: what every file does](#6-project-structure-what-every-file-does)
+7. [Data cleaning and modelling decisions](#7-data-cleaning-and-modelling-decisions)
+8. [Run it on your computer](#8-run-it-on-your-computer)
+9. [Deploy it for free (public link)](#9-deploy-it-for-free-public-link)
+10. [How the project was built, step by step](#10-how-the-project-was-built-step-by-step)
+11. [Explaining it in an interview](#11-explaining-it-in-an-interview)
+12. [Resume bullets](#12-resume-bullets)
+13. [Glossary](#13-glossary)
+14. [Limitations and next steps](#14-limitations-and-next-steps)
+15. [Credits and license](#15-credits-and-license)
 
 ---
 
@@ -69,11 +76,13 @@ coach the 35 high-volume sellers rated under 3.5 ★; promote interest-free inst
 
 ## 3. What the dashboard does
 
-Seven pages, all driven by one filter bar (purchase months, customer state, product category) that stays
-applied as you move between pages:
+Eight pages. **Check your store** (section 4) works on any uploaded file. The seven Olist pages share one
+"Choose what to look at" panel (months, customer state, product category) that stays applied as you move between
+pages, and **Show everything** resets it:
 
 | Page | What it shows |
 |---|---|
+| **Check your store** | Upload your own orders: export recognition, column check, optional focus panel, 10 tabs (To-do list, Summary, Profit, Compare months, Products, Customers, Locations, Payments & returns, Delivery, Download) |
 | **Executive overview** | 6 KPIs with change vs the previous period, monthly trend, auto-written insights, top categories, revenue map of Brazil |
 | **Sales & products** | Revenue per month and month-over-month growth, category Pareto (80/20) curve and table, weekday × hour heatmap, payment methods and instalments |
 | **Customers & RFM** | Repeat rate, RFM segments with recommended actions, **CSV export of any segment for a campaign**, returning-customer trend, cohort retention heatmap |
@@ -82,11 +91,184 @@ applied as you move between pages:
 | **SQL playground** | Visitors write their own SQL against the same data (read-only and sandboxed) with six example queries |
 | **About & methodology** | Data flow, data model, metric definitions, cleaning decisions, latest data quality results |
 
-Every chart has a "View data" table and a CSV download, so no number is hidden behind a tooltip.
+Every chart has a **Data** button that opens its table with a CSV download, so no number is hidden behind a tooltip.
 
 ![Customers and RFM](docs/screenshots/customers.jpg)
 
-## 4. How it works (architecture)
+## 4. Check your own store (India-ready)
+
+The **Check your store** page turns the project from a one-dataset case study into a tool any online seller can
+use. It walks through three numbered steps, in plain words rather than analyst jargon:
+
+1. **Add your orders.** Look around with a made-up sample store, or upload an orders export (CSV, Excel, TSV or
+   Parquet, up to 50 MB). Exports from **Shopify, Amazon, WooCommerce, Flipkart and Meesho** are recognised from
+   their column names; any other spreadsheet with an order date and an amount works too.
+2. **Check we read your file right.** The page says which export it recognised and how many of the 18 details it
+   found. One click opens the column matches to correct any of them, with a preview in which names, e-mails and
+   phone numbers are masked.
+3. **Your results**, in ten tabs: **To-do list**, Summary, **Profit**, **Compare months**, Products, Customers,
+   Locations, Payments & returns, Delivery and Download.
+
+Above the tabs, an optional **"Look at part of your data"** panel narrows every tab to some months, states or
+categories. It explains itself in one sentence, a line underneath always says how many orders you are looking at
+("Showing 1,240 of 17,128 orders · 2 states"), and **Show everything** undoes it.
+
+![Check your store](docs/screenshots/analyze.jpg)
+
+### What it does with your file
+
+- **Reads platform exports correctly.** Shopify puts the date, e-mail, address and payment only on an order's
+  first row, so those are copied to the order's other rows, and the order outcome is worked out from Shopify's
+  payment, fulfilment and cancellation columns. Revenue is item price × quantity − item discount, so shipping and
+  tax in "Total" are not counted as sales. Amazon's `item-price` already covers the whole line, so it is not
+  multiplied by the quantity again, and its UTC times are converted to Indian time.
+- **Cleans it and shows what it changed.** DD-MM-YYYY or MM-DD-YYYY dates (detected from the values), amounts like
+  `₹1,23,456.50` or `Rs. 499`, state codes and old names (`MH`, `MAHARASHTRA`, `Orissa`), a missing state filled
+  from the PIN code, payment names unified (`GPay`, `PhonePe` → UPI; `Razorpay`, `PayU` → Prepaid; `COD` → COD) and
+  statuses unified (`RTO`, `Shipped - Returned to Seller` → Returned; `unfulfilled` → Processing). Duplicate and
+  unreadable rows are removed, and "What we fixed or skipped in your file" lists every change.
+- **Analyses it with SQL** (DuckDB, in memory): revenue trend, products (80/20), states and zones, Tier 1/2/3
+  cities, COD vs prepaid, order outcomes, late deliveries vs ratings, repeat customers, customer groups (RFM),
+  monthly cohorts and the Diwali festive season.
+- **Tells you what to do.** 17 rules (21 once costs are entered) write a ranked to-do list ("Do this first",
+  "Plan next", …), each with the evidence, the action and a rough yearly value where one can be estimated.
+
+### Profit
+
+Revenue is not profit, especially with COD: a refused COD parcel costs shipping both ways and can come back
+damaged. The **Profit** tab estimates profit per order from a few costs you type in (it starts with typical Indian
+figures and says so until you change them):
+
+| Order outcome | Cost counted |
+|---|---|
+| Delivered | product cost, shipping, COD fee or online payment fee, marketplace fee |
+| Returned or refused (RTO) | shipping both ways, the share of goods you can't resell, the payment fee if prepaid |
+| Lost in transit | shipping and the goods |
+| Cancelled before dispatch | nothing |
+
+Ad spend per month is spread over the months in the file. The tab shows a revenue-to-profit waterfall, profit per
+order for COD vs prepaid, profit by month and by category (product cost can differ per category), and adds four
+profit rules to the to-do list.
+
+![Profit tab](docs/screenshots/profit.jpg)
+
+### Compare months
+
+**Compare months** puts last month next to the month before, the last 3 months next to the 3 before, last month
+next to a year earlier, or any two months you pick, with a plain "What changed" list ("Failed orders went down by
+2.3 points … That is better."). An unfinished last month is left out so it doesn't look like a fall.
+**Summary for next time** (Download tab) saves a small CSV of monthly totals with no customer or order details.
+Add it next month and the comparison reaches back further, even if the new export only covers recent orders.
+
+![Compare months](docs/screenshots/compare.jpg)
+
+### Privacy
+
+- The file is read in memory for one visit only: never written to disk, never shared between visitors.
+- Customer e-mails and phone numbers are replaced by codes (C00001, C00002, … in order of first purchase)
+  before any analysis. The real contacts are kept in memory only to build the campaign list you download from the
+  Customers tab.
+- Previews mask names, addresses, e-mails and phone numbers, also when they appear inside notes.
+- **Remove my data now** clears the file and every result straight away.
+
+### Exports it recognises
+
+| Export | How to get it | Checked against |
+|---|---|---|
+| Shopify | Orders → Export → CSV for Excel | Shopify's documented export columns |
+| Amazon Seller Central | Reports → Fulfilment → All Orders (tab-separated) | Amazon's documented report columns |
+| WooCommerce | "Advanced Order Export" plugin, or Analytics → Orders → Download | both column layouts |
+| Flipkart Seller Hub | Orders report | published column names; not yet tried on a real file |
+| Meesho | Orders / payments report | published column names; not yet tried on a real file |
+
+Realistic made-up examples of the first three are generated by
+[scripts/make_platform_exports.py](scripts/make_platform_exports.py).
+
+**Built for Indian stores, works anywhere.** With *Country = India* (the default) you get ₹ in lakh / crore,
+the 36 states and union territories grouped into zones, PIN-code lookup, Tier 1/2/3 city classification, COD / RTO
+analysis and a festive-season comparison around Diwali. With *Other*, regions are used as written and amounts are
+shown in the chosen currency.
+
+**Columns it understands**
+
+| Field | Example column names it recognises | Unlocks |
+|---|---|---|
+| Order date * | Order Date, Date, InvoiceDate, created_at, Ordered On | Everything |
+| Amount * (or Unit price × Quantity) | Amount, Sales, Total, Grand Total, Unit Price (₹), Qty | Everything |
+| Order ID | Order ID, Invoice No, Order Number, Name (Shopify) | Multi-item orders |
+| Customer ID | Customer ID, Email, Phone, Mobile, Billing Email | Repeat rate, RFM, cohorts |
+| Category / Product | Category, Department / Product Name, SKU, Lineitem name | 80/20, returns by category |
+| State / City / PIN code | State, ship-state / City, ship-city / Pincode, Postal Code | Zones, states, city tiers |
+| Payment method | Payment Mode, Payment Type, Payment Method Title | COD vs prepaid, EMI |
+| Order status | Order Status, Status, Order State, item-status | Cancellations, returns, RTO |
+| Promised / Delivered date | Expected Delivery Date / Delivered Date | Late deliveries |
+| Rating, Discount, Channel | Rating, Review Score / Discount / Sales Channel, Source | Satisfaction, pricing, channels |
+
+\* required. The full list of names is in [app/lib/analyzer/fields.py](app/lib/analyzer/fields.py); a template is
+downloadable on the page.
+
+**What the to-do list checks** (in [app/lib/analyzer/insights.py](app/lib/analyzer/insights.py))
+
+| Area | Question | Fires when |
+|---|---|---|
+| Payments & returns | Do COD orders fail more than prepaid? | COD failure ≥ 1.5× prepaid and ≥ 5 points higher, 50+ orders each |
+| Payments & returns | Which states have the most cancelled / returned orders? | ≥ 1.4× the overall rate, enough orders |
+| Products | Which categories are returned most? | ≥ 1.2× the store's return rate, 100+ orders |
+| Delivery | Do late deliveries hurt ratings and repeat purchases? | Rating gap ≥ 0.4★, 30+ late orders |
+| Delivery | Which zones are slow? | Median days ≥ 1.5× overall and late rate ≥ 1.5× |
+| Customers | How many customers come back? Which groups to target? | Always (with a customer column) |
+| Products / Customers | Is revenue concentrated in a few products or customers? | Top 30% of products make 80% / top 10% of customers ≥ 40% |
+| Growth | Is revenue growing? | Last 3 full months vs a year earlier (or the 3 months before) |
+| Seasonality | How big is the Diwali festive season? | Festive days sell ≥ 1.3× normal days |
+| Geography | Are Tier 2 / 3 cities growing? | Their revenue share rises ≥ 3 points |
+| Channels, Pricing, Marketing | Risky channels, discount depth, basket size, payment methods with big baskets, busiest day and hour | Thresholds in the code |
+| Profit (with your costs) | Margin, what returns cost, COD vs prepaid profit per order, loss-making categories | Costs entered on the Profit tab |
+| Your data | Missing columns, rows that could not be used, small samples | Always checked |
+
+Every rule needs a minimum number of orders before it speaks, so small or filtered selections do not produce
+confident-sounding noise.
+
+**Definitions used:** *net revenue* = amount of orders not cancelled, returned (RTO) or lost; *failed orders* =
+cancelled + returned/RTO + lost, as a share of all orders; *return rate* = returned ÷ orders not cancelled;
+*AOV* = net revenue ÷ successful orders; *festive season* = the 40 days before Diwali to 2 days after, compared
+with the 90 days before and 60 days after.
+
+**How it works**
+
+```mermaid
+flowchart LR
+    U["Your file<br/>CSV / Excel"] --> R["read_file<br/>encoding, separator, sheet"]
+    R --> P["detect_source + adapt<br/>Shopify, Amazon, WooCommerce …"]
+    P --> M["suggest / detect_mapping<br/>column names → fields"]
+    M --> C["prepare<br/>dates, ₹ amounts, states, PIN,<br/>payments, statuses, customer codes"]
+    C --> S["analyze<br/>DuckDB SQL: orders table,<br/>KPIs, RFM, cohorts, festive …"]
+    C --> F["profit<br/>cost per order outcome"]
+    S --> I["build_insights<br/>17 + 4 rules → to-do list"]
+    F --> I
+    S --> D["Dashboard tabs"]
+    I --> D
+    I --> X["Excel report<br/>+ CSV exports"]
+```
+
+The engine lives in [app/lib/analyzer/](app/lib/analyzer) and has no Streamlit code, so the same analysis runs from
+the command line:
+
+```powershell
+python scripts/analyze_file.py my_orders.csv
+python scripts/analyze_file.py shopify_orders.csv --product-cost 40 --ads 50000
+python scripts/analyze_file.py my_orders.xlsx --market Other --currency USD --out report.xlsx
+```
+
+**The sample store is synthetic.** "Try a sample store" loads
+[data/sample/india_d2c_orders_sample.csv](data/sample/india_d2c_orders_sample.csv): about 17,000 orders
+(Jan 2024 – Nov 2026) of a made-up fashion and lifestyle brand, generated by
+[scripts/make_sample_data.py](scripts/make_sample_data.py) with a fixed seed. It is **not real company data**. The
+generator builds in patterns typical of Indian online retail (festive spikes, COD refused more often, slower
+deliveries to the North-East, Tier 2/3 growth) and a deliberately messy export format, so you can see the cleaning
+and the recommendations at work. Say so whenever you show it. For real-data proof, use the Olist case study or a
+public Indian dataset such as the "Amazon Sale Report" on Kaggle, whose columns the app recognises.
+
+## 5. How it works (architecture)
 
 ```mermaid
 flowchart LR
@@ -141,9 +323,10 @@ erDiagram
 | **Parquet** | Compressed column format: the app's data is ~5 MB instead of ~120 MB of CSV, so it fits in the GitHub repo and loads in about a second. |
 | **Streamlit** | Turns a Python script into a web app, and Streamlit Community Cloud hosts it for free from a GitHub repo. |
 | **Plotly** | Interactive charts with hover details, zoom and PNG export. |
-| **pytest** | 34 automated tests check the data, that the app agrees with the SQL reports, and that every page loads. |
+| **pytest** | 80 automated tests check the data, that the app agrees with the SQL reports, the upload engine's parsing, profit maths and recommendations, and that every page and tab loads. |
+| **openpyxl** | Reads uploaded Excel files and writes the formatted Excel report. |
 
-## 5. Project structure: what every file does
+## 6. Project structure: what every file does
 
 ```
 olist-ecommerce-analytics/
@@ -151,11 +334,14 @@ olist-ecommerce-analytics/
 ├── requirements.txt              ← packages the web app needs (used by Streamlit Cloud)
 ├── requirements-dev.txt          ← + pytest, for development
 ├── pyproject.toml                ← project info + pytest settings
-├── .streamlit/config.toml        ← app theme (colours, light mode)
+├── .streamlit/config.toml        ← app theme (colours, font), 50 MB upload limit, no error details
 │
 ├── scripts/
 │   ├── download_data.py          ← step 1: downloads the dataset from Kaggle into data/raw/
-│   └── run_dashboard.py          ← starts the dashboard from any folder
+│   ├── run_dashboard.py          ← starts the dashboard from any folder
+│   ├── analyze_file.py           ← analyse any orders file from the command line
+│   ├── make_sample_data.py       ← generates the synthetic Indian sample store
+│   └── make_platform_exports.py  ← rewrites the sample as Shopify / Amazon / WooCommerce exports
 │
 ├── sql/
 │   ├── 01_staging.sql            ← raw CSV → typed, cleaned tables (schema "staging")
@@ -187,19 +373,33 @@ olist-ecommerce-analytics/
 ├── app/                          ← the Streamlit dashboard
 │   ├── streamlit_app.py          ← entry point: navigation, sidebar, filter bar
 │   ├── lib/
+│   │   ├── analyzer/             ← the upload engine (no Streamlit code)
+│   │   │   ├── fields.py         ← the 18 fields it understands + automatic column matching
+│   │   │   ├── sources.py        ← recognises Shopify, Amazon, WooCommerce, Flipkart, Meesho exports
+│   │   │   ├── prepare.py        ← reading files, parsing dates/₹/states, data check
+│   │   │   ├── privacy.py        ← customer codes, masking names / e-mails / phones in previews
+│   │   │   ├── profit.py         ← cost per order outcome (sold, RTO, lost, cancelled)
+│   │   │   ├── compare.py        ← monthly totals, month vs month, saved summaries
+│   │   │   ├── india.py          ← states, zones, PIN prefixes, city tiers, Diwali dates
+│   │   │   ├── metrics.py        ← every analysis, in DuckDB SQL
+│   │   │   ├── insights.py       ← the 17 recommendation rules + 4 profit rules
+│   │   │   ├── report.py         ← Excel report
+│   │   │   └── money.py          ← ₹ lakh/crore and other currencies
 │   │   ├── db.py                 ← loads Parquet into DuckDB; sandbox for the SQL playground
 │   │   ├── filters.py            ← filter bar + the SQL that applies filters to every query
 │   │   ├── queries.py            ← every SQL query behind the charts (cached per filter)
 │   │   ├── theme.py              ← colour-blind-safe palette, chart style, number formatting
-│   │   └── ui.py                 ← KPI tiles, chart wrapper, "View data" tables
+│   │   └── ui.py                 ← page layout, KPI band, chart panels, "Data" tables
 │   └── views/                    ← one file per page
+│       ├── analyze.py            ← "Check your store" (upload)
 │       ├── overview.py  sales.py  customers.py  delivery.py
 │       └── sellers.py   sql_playground.py  about.py
 │
 ├── data/
 │   ├── raw/                      ← original CSVs (downloaded, not in git)
 │   ├── warehouse/                ← olist.duckdb (built locally, not in git)
-│   └── app/                      ← Parquet files the deployed app reads (in git)
+│   ├── app/                      ← Parquet files the deployed app reads (in git)
+│   └── sample/                   ← synthetic Indian sample store (in git)
 │
 ├── reports/
 │   ├── findings.md               ← the written analysis for stakeholders
@@ -208,12 +408,14 @@ olist-ecommerce-analytics/
 ├── tests/
 │   ├── test_pipeline.py          ← warehouse grain, reconciliation, scope, RFM coverage
 │   ├── test_app_queries.py       ← filters, app vs pipeline consistency, SQL sandbox safety
-│   └── test_app_pages.py         ← every page renders; filters persist across pages
+│   ├── test_app_pages.py         ← every page and every store tab renders; filters persist
+│   ├── test_analyzer.py          ← upload engine: matching, parsing, reconciliation, rules, Excel
+│   └── test_store_tools.py       ← privacy, platform exports, profit maths, month comparison
 │
 └── docs/screenshots/             ← images used in this README
 ```
 
-## 6. Data cleaning and modelling decisions
+## 7. Data cleaning and modelling decisions
 
 These are the judgement calls an interviewer is most likely to ask about.
 
@@ -238,7 +440,7 @@ These are the judgement calls an interviewer is most likely to ask about.
 review scores, known states...) stop the pipeline if they fail. 8 warnings document known issues (duplicate
 reviews, missing dates, GPS outliers) and how they are handled. All 11 critical checks pass.
 
-## 7. Run it on your computer
+## 8. Run it on your computer
 
 You need **Python 3.12 or newer** and **Git**. Commands are for Windows PowerShell; on Mac/Linux use the
 alternatives shown.
@@ -282,7 +484,7 @@ It opens at http://localhost:8501. (`python scripts/run_dashboard.py` does the s
 pytest
 ```
 
-Expected: `34 passed`.
+Expected: `80 passed`.
 
 **5. Explore the warehouse with SQL yourself** (optional)
 
@@ -292,41 +494,60 @@ python -c "import duckdb; con = duckdb.connect('data/warehouse/olist.duckdb', re
 
 Or open `data/warehouse/olist.duckdb` in [DBeaver](https://dbeaver.io/) (it supports DuckDB) to browse tables visually.
 
-## 8. Deploy it for free (public link)
+## 9. Deploy it for free (public link)
 
 The app is ready for **Streamlit Community Cloud** (free). The repository already contains everything it needs:
-`requirements.txt`, the app in `app/streamlit_app.py`, and the small data files in `data/app/`.
+`requirements.txt` (pinned versions, checked to install on Linux with Python 3.12 and 3.13), the app in
+`app/streamlit_app.py`, the theme in `.streamlit/config.toml`, and the small data files in `data/app/` and
+`data/sample/` (about 9 MB in total). The raw CSVs and the DuckDB warehouse are not needed online and stay out of git.
+
+**Before you start (once):** put your name in `LICENSE` (the copyright line), and make sure git knows who you are:
+
+```powershell
+git config --global user.name "Your Name"
+git config --global user.email "the-email-you-use-on-github@example.com"
+```
 
 **Step 1: put the project on GitHub**
 
 1. Create a free account at [github.com](https://github.com) if you don't have one.
-2. Click **New repository**, name it `olist-ecommerce-analytics`, choose **Public**, and do **not** add a README
-   (this project has one).
-3. In the project folder, run (replace `YOUR-USERNAME`):
+2. Click **+** (top right) → **New repository**. Name it `olist-ecommerce-analytics`, choose **Public**, and do
+   **not** tick "Add a README", ".gitignore" or "license" (this project has them).
+3. In PowerShell, inside the project folder, save your work and connect the repository (replace `YOUR-USERNAME`):
 
 ```powershell
+git add .
+git commit -m "Store checker: profit, month comparison, platform exports, privacy"
 git remote add origin https://github.com/YOUR-USERNAME/olist-ecommerce-analytics.git
 git branch -M main
 git push -u origin main
 ```
 
-(If you're starting from a copy without git history, run `git init`, `git add .` and
-`git commit -m "Olist analytics project"` first.)
+The first push opens a browser window to sign in to GitHub. Refresh the repository page afterwards: you should see
+the README with the screenshots. (Starting from a copy without git history? Run `git init` first.)
 
 **Step 2: deploy on Streamlit Community Cloud**
 
-1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with your GitHub account.
+1. Go to [share.streamlit.io](https://share.streamlit.io) and click **Continue with GitHub**. Allow Streamlit to
+   see your repositories when GitHub asks.
 2. Click **Create app** → **Deploy a public app from GitHub**.
 3. Fill in:
    - **Repository:** `YOUR-USERNAME/olist-ecommerce-analytics`
    - **Branch:** `main`
    - **Main file path:** `app/streamlit_app.py`
-   - **App URL:** pick a name, e.g. `olist-analytics-yourname`
-4. Open **Advanced settings** and choose **Python 3.12** (or newer).
-5. Click **Deploy**. The first build takes 2–4 minutes. You get a link like
-   `https://olist-analytics-yourname.streamlit.app`.
+   - **App URL:** pick a short name, e.g. `olist-analytics-yourname`
+4. Open **Advanced settings** and choose **Python 3.12** (3.13 also works). No secrets are needed.
+5. Click **Deploy**. The first build takes 2–5 minutes while it installs the packages; you can watch the log on
+   the right. You get a link like `https://olist-analytics-yourname.streamlit.app`.
 
-**Step 3: finish the links**
+**Step 3: check it like a visitor would**
+
+Open the link in a private browser window and check: the Executive overview loads with numbers; the filters work;
+**Check your store** shows the sample store's to-do list; uploading the test files in `upload-test-files/` works
+(the Shopify, Amazon and WooCommerce ones should be recognised by name); the Excel report downloads; **Remove my
+data now** clears the page. Then try it on a phone.
+
+**Step 4: finish the links**
 
 - Put your app link at the top of this README (the "Live dashboard" line).
 - Put your GitHub link in `GITHUB_URL` at the top of `app/views/about.py`.
@@ -338,13 +559,27 @@ git commit -m "Add live demo links"
 git push
 ```
 
-**Good to know:** free apps go to sleep when nobody has visited for a while; the next visitor clicks the button
-to wake it and waits under a minute. Open your app yourself shortly before an interview.
+- On your GitHub repository page, click the gear next to **About** and paste the app link into **Website**, so
+  visitors see it at the top. Add the link to your resume and LinkedIn **Featured** section.
+
+**If something goes wrong**
+
+| Symptom | Fix |
+|---|---|
+| Build log says a package needs a newer Python | In the app's **Settings → General**, pick Python 3.12 or 3.13, or delete the app and deploy again with that version |
+| `ModuleNotFoundError` | The package is missing from `requirements.txt`; add it with a fixed version and push |
+| `FileNotFoundError` for `data/app/...` | The Parquet files were not pushed. Run `git add data/app data/sample`, commit and push |
+| Page is blank or "Oh no" error | Open **Manage app** (bottom right of the app) to read the log; fix, push, and the app restarts by itself |
+| App is very slow or restarts | Free apps have about 1 GB of memory. Upload smaller files (the limit is 50 MB, set in `.streamlit/config.toml` and `app/views/analyze.py`) |
+| "This app has gone to sleep" | Normal for free apps that had no visitors for a while: click the button and wait under a minute |
+
+**Good to know:** open your app yourself shortly before an interview so it is awake. Each push to `main` redeploys
+it; to test changes first, run it locally (section 8).
 
 **Refreshing the data:** run `python -m pipeline.run_all` locally, then commit and push `data/app/` and
-`reports/`.
+`reports/`. To rebuild the synthetic sample store: `python scripts/make_sample_data.py`.
 
-## 9. How the project was built, step by step
+## 10. How the project was built, step by step
 
 If you want to rebuild it from scratch (the best way to really own it), follow the same order:
 
@@ -367,7 +602,7 @@ If you want to rebuild it from scratch (the best way to really own it), follow t
    that every page loads.
 10. **Deploy** on Streamlit Community Cloud and link it from the resume.
 
-## 10. Explaining it in an interview
+## 11. Explaining it in an interview
 
 ### 30-second pitch
 
@@ -385,13 +620,14 @@ If you want to rebuild it from scratch (the best way to really own it), follow t
 - **Task:** give leadership a trustworthy view of growth, customer satisfaction, retention and seller quality.
 - **Action:** built a 3-layer SQL pipeline (staging → star schema → analysis) in DuckDB, wrote data quality tests
   that reconcile revenue to the cent, answered each business question in its own SQL file using CTEs and window
-  functions, then built a 7-page Streamlit dashboard with filters, segment exports and a SQL playground, covered by
-  34 tests and deployed publicly.
+  functions, then built an 8-page Streamlit dashboard with filters, segment exports and a SQL playground, covered by
+  80 tests and deployed publicly. Then generalised it into an upload tool: any store's orders export (Shopify,
+  Amazon, WooCommerce …) is recognised, cleaned, costed and turned into ranked recommendations.
 - **Result:** clear, quantified recommendations: fix the delivery promise (late → 2.27 ★ vs 4.29 ★), recruit
   sellers outside São Paulo (same-state orders are twice as fast), target the "High-value newcomers" and "At risk"
   segments (56% of revenue), and coach 35 low-rated high-volume sellers.
 
-### Live demo script (3 minutes)
+### Live demo script (4 minutes)
 
 1. **Executive overview:** read the KPIs, point at the Black Friday peak, read the "What the data says" box.
 2. Pick **RJ** in the state filter: "Rio is 13% of revenue, but 12% of its deliveries are late, almost three
@@ -399,7 +635,10 @@ If you want to rebuild it from scratch (the best way to really own it), follow t
 3. **Delivery & reviews:** the bar chart that drops off a cliff once orders are late. "This is the key chart."
 4. **Customers & RFM:** the segment chart (customers vs revenue), then download the "At risk" list: "Marketing
    could load this straight into an email tool."
-5. **SQL playground:** run the "Best seller in each state" example: "Everything in the dashboard is SQL; you can
+5. **Check your store:** upload the Shopify test export: "It recognised Shopify by its columns." Show the
+   to-do list, type a product cost into **Profit** and watch the COD vs prepaid bars, then **Compare months**.
+   "Any store can use this on its own export, and customer contacts never leave the session."
+6. **SQL playground:** run the "Best seller in each state" example: "Everything in the dashboard is SQL; you can
    check any number yourself."
 
 ### Questions you will probably get, with answers
@@ -461,25 +700,52 @@ A: Analyse the Portuguese review text (what do 1-star reviews complain about?), 
 orders will be late at the time of purchase, estimate customer lifetime value, and move the pipeline to dbt with a
 scheduler for daily refreshes.
 
+**Q: The upload page: how does it work with a file it has never seen?**
+A: It matches column names against a list of synonyms for 18 standard fields (exact names first, then names that
+contain a known phrase), and the user can correct any match. Dates are parsed by trying known formats on a sample of
+the values and keeping the one that fits best; when a date could be read both ways (05/01), day first wins because
+that is how India writes dates. Every row removed or changed is counted in a data-check table.
+
+**Q: How do the recommendations work? Is it machine learning?**
+A: No: it is a transparent rules engine. Each of 17 rules answers one business question (do COD orders fail more
+than prepaid? do late deliveries hurt ratings?), only fires above a minimum number of orders and a clear gap, states
+the evidence with numbers, and suggests an action. Rules are ranked by urgency and a rough yearly value. That makes
+every recommendation explainable and testable, which matters more to a business than a black box.
+
+**Q: Why build India-specific logic?**
+A: Indian e-commerce has problems that generic dashboards miss: a large share of Cash-on-Delivery orders and the RTO
+losses that come with them, very different delivery performance across states and city tiers, and a festive season
+that can be a quarter of the year's sales. The app knows the states and their codes, PIN-code prefixes, city tiers
+and Diwali dates, so it can measure exactly these.
+
+**Q: Your Indian sample is synthetic. Isn't that a problem?**
+A: It is a demo of the tool, and it is labelled as synthetic everywhere. The analysis skills are proven on the real
+Olist data; the sample shows that the engine finds the patterns it should (and the tests check that). Anyone can
+upload a real file, for example the public Amazon India sales report from Kaggle.
+
 **Q: What would you do with 100× more data?**
 A: The same SQL runs on a cloud warehouse (BigQuery, Snowflake, MotherDuck). I'd partition by month, load
 incrementally instead of rebuilding, and keep the dashboard on pre-aggregated tables.
 
-## 11. Resume bullets
+## 12. Resume bullets
 
 Pick 2–3, and put the live link next to the project title.
 
 - Built an end-to-end analytics pipeline in **SQL (DuckDB) and Python** that models **1.5M+ raw rows** from 9 tables
-  into a star schema, guarded by **19 automated data-quality checks** and **34 pytest tests**.
+  into a star schema, guarded by **19 automated data-quality checks** and **80 pytest tests**.
 - Found that late deliveries (**6.8% of orders**) cause **33% of 1–2★ reviews** (2.27★ vs 4.29★ on time) and that
   interstate shipping doubles delivery time (15.1 vs 7.9 days); recommended route-level delivery estimates and
   regional seller recruitment.
 - Segmented **94.7K customers** with RFM and cohort analysis, revealing a **3% repeat rate** and two segments
   holding **56% of revenue**; built a CSV export so marketing can target them directly.
-- Designed and **deployed a 7-page interactive Streamlit dashboard** (filters, Pareto and cohort analyses,
+- Designed and **deployed an 8-page interactive Streamlit dashboard** (filters, Pareto and cohort analyses,
   sandboxed SQL playground) on Streamlit Community Cloud.
+- Built a **self-service analytics tool for Indian e-commerce**: it recognises Shopify, Amazon and WooCommerce
+  exports, cleans them (DD-MM dates, ₹ amounts, state codes, PIN lookup, COD/RTO statuses), **estimates profit per
+  order outcome** (COD vs prepaid, RTO cost), compares months, and ranks actions with a **rules engine of 21
+  checks**; customer contacts are pseudonymised before analysis.
 
-## 12. Glossary
+## 13. Glossary
 
 | Term | Meaning |
 |---|---|
@@ -495,15 +761,28 @@ Pick 2–3, and put the live link next to the project title.
 | **Pareto / 80-20** | When a small share of items (categories, sellers) makes most of the result |
 | **Parquet** | A compressed, column-oriented file format for analytics |
 | **Boleto** | A Brazilian bank-slip payment method |
+| **COD** | Cash on delivery: the customer pays the courier at the door |
+| **RTO** | Return to origin: a parcel that goes back to the seller, often because a COD customer refused it |
+| **UPI** | Unified Payments Interface: India's instant bank-to-bank payments (GPay, PhonePe, Paytm…) |
+| **Tier 1 / 2 / 3** | Indian city size classes: the 8 metros, ~110 large cities, everything else |
+| **Lakh / crore** | 1 lakh = 1,00,000; 1 crore = 1,00,00,000 (100 lakh) |
+| **D2C** | Direct-to-consumer: a brand selling on its own website or app |
 
-## 13. Limitations and next steps
+## 14. Limitations and next steps
 
 - The data is an anonymised 2016–2018 sample released by Olist, not the whole marketplace.
-- There is no cost, marketing or web-traffic data, so profit, acquisition cost and conversion can't be measured.
-- The delivery/review relationship is observational (see section 10).
-- Next: review-text analysis, a late-delivery prediction model, customer lifetime value, dbt + scheduling.
+- There is no cost, marketing or web-traffic data in Olist, so profit, acquisition cost and conversion can't be
+  measured there. (The store checker estimates profit from costs the seller types in; it is only as good as those.)
+- The delivery/review relationship is observational (see section 11).
+- The Indian sample store is synthetic (see section 4); its patterns were designed, not measured.
+- Flipkart and Meesho reports are recognised from their published column names but have not been tried on a real
+  seller's file; their layouts change often.
+- The recommendations are rules with documented thresholds, not a statistical model: they point to where to look
+  and what to try, and money estimates are rough.
+- Next: review-text analysis, a late-delivery prediction model, customer lifetime value, dbt + scheduling, and
+  direct Shopify / WooCommerce connections instead of file uploads.
 
-## 14. Credits and license
+## 15. Credits and license
 
 - **Data:** [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
   on Kaggle, licensed **CC BY-NC-SA 4.0** (non-commercial, share-alike). The derived files in `data/app/` and

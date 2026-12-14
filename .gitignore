@@ -20,3 +20,8 @@ Thumbs.db
 
 # Streamlit secrets (none are needed, but never commit them)
 .streamlit/secrets.toml
+
+# local editor / tool settings
+.claude/
+.vscode/
+.idea/

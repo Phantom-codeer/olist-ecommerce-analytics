@@ -1,22 +1,22 @@
 """Colours, chart styling and number formatting shared by every page.
 
-The palette is a validated colour-blind-safe set: categorical colours are
-always used in a fixed order, magnitude uses one blue ramp, and status colours
-appear only when a colour means good / bad. Light and dark mode each get their
-own stepped colours (not an automatic inversion); the app follows whichever
-theme the visitor picks in Streamlit's settings menu.
+Light, calm and precise: a soft grey page, white cards, near-black text and one blue accent.
+The chart palette is a validated colour-blind-safe set (adjacent CVD separation >= 9): categorical
+colours are always used in a fixed order (blue first, then orange, then purple), magnitude uses one
+blue ramp, and red appears only where a value is a loss, always with a label saying so. The app is
+light-only (.streamlit/config.toml fixes the theme), so there is one palette.
 """
 import math
 from dataclasses import dataclass
 
 import plotly.graph_objects as go
-import streamlit as st
 
-FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
 
-_SEQ_LIGHT = [
-    "#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced",
-    "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e",
+# One hue (blue), light -> dark, evenly stepped in lightness.
+_SEQ = [
+    "#e8f1fd", "#d2e4fc", "#b9d5fa", "#9fc5f7", "#83b4f3", "#66a2ee", "#468fe8",
+    "#227be1", "#0068d1", "#005ab6", "#004c9a", "#003e7e", "#003062",
 ]
 
 
@@ -30,13 +30,13 @@ class Palette:
     grid: str
     axis: str
     land: str
-    surface: str  # page background, used for the 2px ring around markers
+    surface: str  # card background, used for the 2px ring around markers
     hover_bg: str
-    good: str = "#0aac23"
-    critical: str = "#dc3c3d"
+    good: str = "#248a3d"
+    critical: str = "#d70015"
 
     @property
-    def blue(self) -> str:
+    def primary(self) -> str:
         return self.series[0]
 
     @property
@@ -55,55 +55,42 @@ class Palette:
 
 LIGHT = Palette(
     mode="light",
-    series=("#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"),
-    sequential=tuple(_SEQ_LIGHT),
-    ink="#191919", ink_2="#666666", grid="#e7e7e7", axis="#c2c2c2",
-    land="#f3f4f6", surface="#ffffff", hover_bg="#ffffff",
-)
-DARK = Palette(
-    mode="dark",
-    series=("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"),
-    # in dark mode "near zero" must sink into the dark surface, so the ramp runs dark -> light
-    sequential=tuple(reversed(_SEQ_LIGHT)),
-    ink="#efefef", ink_2="#9c9c9c", grid="#303030", axis="#474747",
-    land="#1f232b", surface="#0e1117", hover_bg="#262730",
+    # validated (light, white surface): adjacent CVD dE >= 9.0, normal-vision dE >= 23; slot 5 (amber) is
+    # below 3:1 against white, so it never carries meaning without a label or table
+    series=("#0071e3", "#f56300", "#a550d8", "#248a3d", "#d99000", "#e0336e", "#0a8ea8", "#d70015"),
+    sequential=tuple(_SEQ),
+    ink="#1d1d1f", ink_2="#6e6e73", grid="#ececf0", axis="#c7c7cc",
+    land="#eeeef2", surface="#ffffff", hover_bg="#1d1d1f",
 )
 
 
 def palette() -> Palette:
-    """The palette for the app's theme.
-
-    .streamlit/config.toml fixes the theme (light by default), and that setting
-    wins. st.context.theme is only a fallback for when no theme is configured,
-    because it can report the browser's preference rather than the theme drawn.
-    """
-    try:
-        base = st.get_option("theme.base")
-        if base in ("light", "dark"):
-            return DARK if base == "dark" else LIGHT
-        return DARK if st.context.theme.type == "dark" else LIGHT
-    except Exception:  # outside a Streamlit session (tests, scripts)
-        return LIGHT
+    """The chart palette. The app is light-only, so this is always LIGHT."""
+    return LIGHT
 
 
 def template(p: Palette) -> go.layout.Template:
+    # The tooltip is the inverse of the page (dark on light), so it reads as a layer above the chart.
     return go.layout.Template(layout=dict(
-        font=dict(family=FONT, size=13, color=p.ink),
+        font=dict(family=FONT, size=12.5, color=p.ink),
         paper_bgcolor=p.surface,
         plot_bgcolor="rgba(0,0,0,0)",
         colorway=list(p.series),
         title=dict(font=dict(size=15, color=p.ink), x=0, xanchor="left", y=0.98, yanchor="top"),
-        xaxis=dict(automargin=True, showgrid=False, linecolor=p.axis, ticks="outside", tickcolor=p.axis,
-                   tickfont=dict(color=p.ink_2), title=dict(font=dict(color=p.ink_2)), zeroline=False),
+        xaxis=dict(automargin=True, showgrid=False, linecolor=p.axis, ticks="outside", ticklen=4, tickcolor=p.axis,
+                   tickfont=dict(color=p.ink_2), title=dict(font=dict(color=p.ink_2, size=12)), zeroline=False,
+                   spikecolor=p.axis, spikethickness=1, spikedash="solid", spikemode="across", spikesnap="cursor"),
         yaxis=dict(automargin=True, gridcolor=p.grid, linecolor=p.axis, showline=False, tickfont=dict(color=p.ink_2),
-                   title=dict(font=dict(color=p.ink_2)), zeroline=False),
-        legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0,
-                    font=dict(color=p.ink_2), title=dict(text="")),
-        hoverlabel=dict(bgcolor=p.hover_bg, bordercolor=p.axis, font=dict(family=FONT, color=p.ink, size=13)),
-        margin=dict(l=8, r=16, t=48, b=8),
-        barcornerradius=4,
-        bargap=0.3,
-        geo=dict(bgcolor="rgba(0,0,0,0)", landcolor=p.land, countrycolor=p.axis, showland=True,
+                   title=dict(font=dict(color=p.ink_2, size=12)), zeroline=False),
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, xanchor="left", x=0, itemsizing="constant",
+                    font=dict(color=p.ink_2, size=12), title=dict(text="")),
+        hoverlabel=dict(bgcolor=p.hover_bg, bordercolor=p.hover_bg, align="left",
+                        font=dict(family=FONT, color=p.surface, size=12.5)),
+        margin=dict(l=4, r=12, t=12, b=4),
+        barcornerradius=5,
+        bargap=0.34,
+        transition=dict(duration=350, easing="cubic-in-out"),
+        geo=dict(bgcolor="rgba(0,0,0,0)", landcolor=p.land, countrycolor="#d2d2d7", showland=True,
                  showcountries=True, showocean=False, showlakes=False, showcoastlines=False, showframe=False),
     ))
 

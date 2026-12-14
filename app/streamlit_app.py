@@ -8,17 +8,21 @@ import json
 import streamlit as st
 
 from lib.db import APP_DATA_DIR
-from lib.filters import describe, filter_bar
+from lib.filters import filter_bar, scope
+from lib.ui import page_header, sidebar_brand, start_page
 
 st.set_page_config(
     page_title="Olist E-Commerce Analytics",
     page_icon=":material/insights:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 PAGES = {
-    "Dashboard": [
+    "Your store": [
+        st.Page("views/analyze.py", title="Check your store", icon=":material/upload_file:"),
+    ],
+    "Olist case study (Brazil)": [
         st.Page("views/overview.py", title="Executive overview", icon=":material/dashboard:", default=True),
         st.Page("views/sales.py", title="Sales & products", icon=":material/shopping_bag:"),
         st.Page("views/customers.py", title="Customers & RFM", icon=":material/group:"),
@@ -31,39 +35,41 @@ PAGES = {
     ],
 }
 SUBTITLES = {
+    "Check your store": "Upload your orders and see what's working, what's costing you money and what to do next. "
+                        "Made for Indian online stores (₹, states, COD and RTO, Diwali); works anywhere.",
     "Executive overview": "How big is the business, is it growing, and how happy are customers?",
     "Sales & products": "Which categories, payment habits and shopping hours drive revenue.",
-    "Customers & RFM": "Who buys again, who is slipping away, and which customers marketing should target.",
+    "Customers & RFM": "Who buys again, who is slipping away, and which customers to target next.",
     "Delivery & reviews": "How delivery speed and broken delivery promises shape review scores.",
     "Sellers": "How revenue is spread across sellers, and which sellers hurt the customer experience.",
     "SQL playground": "Query the same data the dashboard uses, with your own SQL.",
     "About & methodology": "How the data was cleaned, modelled and analysed.",
 }
-FILTERED_PAGES = {page.title for page in PAGES["Dashboard"]}
+FILTERED_PAGES = {page.title for page in PAGES["Olist case study (Brazil)"]}
 
 page = st.navigation(PAGES)
-
+start_page()
 
 with st.sidebar:
-    st.markdown("### Olist E-Commerce Analytics")
-    st.caption(
-        "End-to-end analytics on ~100k real orders from Olist, a Brazilian online marketplace (2016–2018). "
-        "SQL (DuckDB) · Python · Streamlit."
-    )
+    meta = []
     meta_path = APP_DATA_DIR / "metadata.json"
     if meta_path.exists():
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        st.caption(f"Data refreshed {meta['built_at_utc'][:10]} · {meta['row_counts']['orders']:,} orders")
-    st.caption("Data: [Olist on Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) "
-               "(CC BY-NC-SA 4.0). Amounts in Brazilian reais (R$).")
+        info = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta = [f"{info['row_counts']['orders']:,} orders", f"Refreshed {info['built_at_utc'][:10]}"]
+    sidebar_brand(
+        "Olist E-Commerce Analytics",
+        "A case study on ~100k real orders from a Brazilian marketplace (2016–2018), and a tool that "
+        "analyses your own store's orders.",
+        meta,
+    )
 
-st.title(page.title)
-st.caption(SUBTITLES.get(page.title, ""))
-
+header = st.empty()
 if page.title in FILTERED_PAGES:
-    with st.container(border=True):
+    with st.container(key="filterbar"):
         filters = filter_bar()
-        st.caption(f"Showing: {describe(filters)}")
     st.session_state["filters"] = filters
+    page_header(page.title, SUBTITLES.get(page.title, ""), scope(filters), where=header)
+else:
+    page_header(page.title, SUBTITLES.get(page.title, ""), where=header)
 
 page.run()

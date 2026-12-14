@@ -24,8 +24,8 @@ st.graphviz_chart(
     """
 digraph {
   rankdir=LR; bgcolor="transparent";
-  node [shape=box, style="rounded,filled", fillcolor="#eef5fd", color="#84b9f3", fontname="Helvetica", fontsize=11];
-  edge [color="#666666"];
+  node [shape=box, style="rounded,filled", fillcolor="#e8f1fd", color="#9fc5f7", fontcolor="#1d1d1f", fontname="Inter", fontsize=11];
+  edge [color="#6e6e73"];
   raw [label="Kaggle\\n9 raw CSV files\\n(~1.5M rows)"];
   stg [label="DuckDB staging\\ntyped + cleaned\\n(01_staging.sql)"];
   core [label="Star schema\\nfacts + dimensions\\n(02_core_model.sql)"];
@@ -45,12 +45,12 @@ st.graphviz_chart(
     """
 digraph {
   rankdir=LR; bgcolor="transparent"; nodesep=0.35; ranksep=0.9;
-  node [shape=record, style="filled", fillcolor="#ffffff", color="#c2c2c2", fontname="Helvetica", fontsize=12];
-  edge [color="#666666", arrowhead=crow];
+  node [shape=record, style="filled", fillcolor="#ffffff", color="#d2d2d7", fontcolor="#1d1d1f", fontname="Inter", fontsize=12];
+  edge [color="#6e6e73", arrowhead=crow];
   dc  [label="dim_customers|customer_unique_id\\l home_state\\l order_count\\l lifetime_value\\l"];
   dst [label="dim_states|state\\l state_name · region\\l lat · lng\\l"];
-  fo  [label="fact_orders (1 row per order)|order_key\\l customer_unique_id\\l purchase_ts\\l order_value · freight_value\\l review_score\\l delivery_days · delay_days\\l is_late\\l", fillcolor="#eef5fd"];
-  fi  [label="fact_order_items (1 row per item)|order_key\\l product_id · seller_id\\l category\\l price · freight_value\\l", fillcolor="#eef5fd"];
+  fo  [label="fact_orders (1 row per order)|order_key\\l customer_unique_id\\l purchase_ts\\l order_value · freight_value\\l review_score\\l delivery_days · delay_days\\l is_late\\l", fillcolor="#e8f1fd"];
+  fi  [label="fact_order_items (1 row per item)|order_key\\l product_id · seller_id\\l category\\l price · freight_value\\l", fillcolor="#e8f1fd"];
   dp  [label="dim_products|product_id\\l category\\l weight · volume\\l"];
   ds  [label="dim_sellers|seller_id\\l seller_state\\l"];
   dc -> fo; dst -> fo; fo -> fi; dp -> fi; ds -> fi;

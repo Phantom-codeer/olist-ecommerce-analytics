@@ -3,6 +3,7 @@ import duckdb
 import streamlit as st
 
 from lib.db import query, run_user_sql
+from lib.ui import panel_head, sheet
 
 EXAMPLES = {
     "Top 10 categories by revenue": """SELECT category,
@@ -67,10 +68,9 @@ def _load_example() -> None:
 st.session_state.setdefault("sql_example", next(iter(EXAMPLES)))
 st.session_state.setdefault("sql_text", EXAMPLES[st.session_state["sql_example"]])
 
-left, right = st.columns([1.7, 1], gap="large")
-with right:
-    st.markdown("##### Tables")
-    st.caption("Valid orders only (canceled / unavailable removed). Dialect: DuckDB (PostgreSQL-like).")
+left, right = st.columns([1.7, 1], gap="medium")
+with right, sheet():
+    panel_head("Tables", "Valid orders only (canceled / unavailable removed). Dialect: DuckDB (PostgreSQL-like).")
     for table, note in (
         ("orders", "one row per order"),
         ("order_items", "one row per item sold; join on order_key"),
@@ -80,7 +80,7 @@ with right:
             schema = query(f"DESCRIBE {table}")[["column_name", "column_type"]]
             st.dataframe(schema, hide_index=True, width="stretch", height=min(35 * len(schema) + 38, 420))
 
-with left:
+with left, sheet():
     st.selectbox("Start from an example", list(EXAMPLES), key="sql_example", on_change=_load_example)
     st.text_area("SQL", key="sql_text", height=260, label_visibility="collapsed")
     run = st.button("Run query", type="primary", icon=":material/play_arrow:")

@@ -5,7 +5,7 @@ import streamlit as st
 
 from lib import queries as q
 from lib.theme import brl, num, palette, pct
-from lib.ui import Kpi, chart, data_view, empty_state, kpis
+from lib.ui import Kpi, chart, empty_state, kpis, panel_head, sheet
 
 f = st.session_state["filters"]
 P = palette()
@@ -42,18 +42,19 @@ seg["customer_share"] = seg["customers"] / total_customers
 seg["gmv_share"] = seg["gmv"] / total_gmv
 seg["action"] = seg["segment"].map(q.SEGMENT_ACTIONS)
 
-left, right = st.columns([1, 1.35], gap="large")
+left, right = st.columns([1, 1.35], gap="medium")
 with left:
     plot = seg.iloc[::-1]
     fig = go.Figure()
     fig.add_bar(y=plot["segment"], x=plot["customer_share"], name="% of customers", orientation="h",
-                marker_color=P.blue, hovertemplate="<b>%{y}</b><br>%{x:.1%} of customers<extra></extra>")
+                marker_color=P.primary, hovertemplate="<b>%{y}</b><br>%{x:.1%} of customers<extra></extra>")
     fig.add_bar(y=plot["segment"], x=plot["gmv_share"], name="% of revenue", orientation="h",
                 marker_color=P.orange, hovertemplate="<b>%{y}</b><br>%{x:.1%} of revenue<extra></extra>")
     fig.update_layout(title="Share of customers vs share of revenue", barmode="group", bargroupgap=0.08,
                       xaxis=dict(tickformat=".0%", showgrid=True, gridcolor=P.grid), yaxis=dict(showgrid=False, ticksuffix="  "))
     chart(fig, 420)
-with right:
+with right, sheet():
+    panel_head("What each segment is worth, and what to do", "Hover the action column to read it in full.")
     st.dataframe(
         seg[["segment", "customers", "customer_share", "gmv", "gmv_share", "avg_recency_days", "avg_spend", "action"]],
         hide_index=True, width="stretch",
@@ -69,8 +70,8 @@ with right:
         },
     )
 
-with st.container(border=True):
-    st.markdown("**Export a segment for a campaign**")
+with sheet():
+    panel_head("Export a segment for a campaign")
     c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
     choice = c1.selectbox("Segment", seg["segment"].tolist(), key="export_segment",
                           index=seg["segment"].tolist().index("At risk (big spenders)")
@@ -84,24 +85,21 @@ with st.container(border=True):
 
 # ------------------------------------------------------------ returning customers
 st.subheader("Do customers come back?")
-left, right = st.columns([1, 1.35], gap="large")
+left, right = st.columns([1, 1.35], gap="medium")
 monthly = q.monthly(f)
 with left:
     monthly["returning_share"] = monthly["returning_customer_orders"] / monthly["orders"]
     fig = go.Figure(go.Scatter(
         x=monthly["month"], y=monthly["returning_share"], mode="lines+markers",
-        line=dict(color=P.blue, width=2), marker=dict(size=8, color=P.blue, line=dict(color=P.surface, width=2)),
+        line=dict(color=P.primary, width=2), marker=dict(size=8, color=P.primary, line=dict(color=P.surface, width=2)),
         customdata=monthly[["returning_customer_orders", "orders"]],
         hovertemplate="%{x|%b %Y}<br>%{y:.1%} of orders from returning customers"
                       "<br>(%{customdata[0]:,} of %{customdata[1]:,})<extra></extra>",
     ))
     fig.update_layout(title="Share of orders from returning customers",
                       yaxis=dict(tickformat=".1%", rangemode="tozero"), xaxis=dict(tickformat="%b %Y"))
-    chart(fig, 380)
-    st.caption(
-        f"Of repeat customers, {pct(rep.same_day_repeat_share)} placed their second order on the same day "
-        "as the first, often a split basket rather than a true return visit."
-    )
+    chart(fig, 380, note=f"Of repeat customers, **{pct(rep.same_day_repeat_share)}** placed their second order on "
+                         "the same day as the first, often a split basket rather than a true return visit.")
 
 with right:
     coh = q.cohorts(f)
@@ -121,10 +119,10 @@ with right:
             hovertemplate="Cohort %{y} (%{customdata:,} customers)<br>Month %{x}: %{z:.2%} ordered again"
                           "<extra></extra>",
         ))
-        fig.update_layout(title="Cohort retention: % of each month's new customers who order again",
+        fig.update_layout(title="Cohort retention",
                           yaxis=dict(autorange="reversed", showgrid=False),
                           xaxis=dict(title="Months after first order", showgrid=False, ticks=""))
-        chart(fig, 420)
-        data_view(coh, label="View cohort data", file_name="cohorts.csv",
-                  column_config={"cohort_month": st.column_config.DateColumn("Cohort", format="MMM YYYY"),
-                                 "retention": st.column_config.NumberColumn("Retention", format="percent")})
+        chart(fig, 420, note="Share of each month's new customers who order again, by months since their first order.",
+              data=coh, file_name="cohorts.csv",
+              column_config={"cohort_month": st.column_config.DateColumn("Cohort", format="MMM YYYY"),
+                             "retention": st.column_config.NumberColumn("Retention", format="percent")})

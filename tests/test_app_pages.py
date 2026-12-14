@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(not (config.APP_DATA_DIR / "orders.parquet").exi
                                 reason="app data not exported: run python -m pipeline.run_all")
 
 APP = str(Path(__file__).resolve().parents[1] / "app" / "streamlit_app.py")
-PAGES = ["overview", "sales", "customers", "delivery", "sellers", "sql_playground", "about"]
+PAGES = ["analyze", "overview", "sales", "customers", "delivery", "sellers", "sql_playground", "about"]
 
 
 @pytest.fixture(scope="module")
@@ -45,3 +45,37 @@ def test_sql_playground_runs_the_example(app):
     app.button[0].click().run()
     assert not app.exception
     assert any("rows" in c.value for c in app.caption)
+
+
+STORE_TABS = ["To-do list", "Summary", "Profit", "Compare months", "Products", "Customers", "Locations",
+              "Payments & returns", "Delivery", "Download"]
+
+
+def _no_warnings(at) -> list[str]:
+    """Sections that failed are drawn as a warning; none should fail on the sample store."""
+    return [w.value for w in at.warning if "couldn't be worked out" in w.value]
+
+
+@pytest.mark.parametrize("tab", STORE_TABS)
+def test_every_store_tab_renders_on_the_sample(app, tab):
+    app.switch_page("views/analyze.py")
+    app.run()
+    app.session_state["az_tab"] = tab
+    app.run()
+    assert not app.exception, [e.value for e in app.exception]
+    assert not _no_warnings(app)
+
+
+def test_entering_costs_turns_on_profit_advice(app):
+    app.switch_page("views/analyze.py")
+    app.session_state["az_tab"] = "Profit"
+    app.run()
+    assert any("starting guesses" in n.value for n in app.get("html")) or app.expander
+    app.number_input(key="az_cost_product_cost_pct").set_value(80.0)
+    app.button(key="FormSubmitter:az_cost_form-Update profit").click().run()
+    assert not app.exception, [e.value for e in app.exception]
+    assert app.session_state["az_costs_set"] is True
+    assert app.session_state["az_costs"]["costs"].product_cost_pct == pytest.approx(0.8)
+    app.session_state["az_tab"] = "To-do list"
+    app.run()
+    assert any(m.value.startswith(":") and "Profit" in m.value for m in app.markdown)
