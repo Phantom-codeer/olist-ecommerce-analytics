@@ -139,6 +139,12 @@ body {{ -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
 [class*="st-key-sheet-"] [class*="st-key-sheet-"] {{ box-shadow: none; border: 1px solid var(--line); animation: none; }}
 [class*="st-key-filterbar"] {{ padding: 14px 20px 14px; }}
 [class*="st-key-filterbar"] label p {{ font-size: .8rem; color: var(--ink-2); font-weight: 500; }}
+/* when the panel is narrow (small laptop window, tablet), wrap the controls instead of squeezing them */
+[class*="st-key-filterbar"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) {{
+  flex-wrap: wrap; row-gap: 12px; }}
+[class*="st-key-filterbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{ min-width: 210px; }}
+[class*="st-key-filterbar"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:has(button):not(:has(input)) {{
+  min-width: max-content; flex-grow: 0; }}
 .ph-t {{ font-weight: 650; font-size: 1.02rem; color: var(--ink); line-height: 1.3; letter-spacing: -.012em;
   text-wrap: balance; }}
 .ph-n {{ font-size: .87rem; color: var(--ink-2); line-height: 1.5; margin-top: .25rem; max-width: 78ch;
