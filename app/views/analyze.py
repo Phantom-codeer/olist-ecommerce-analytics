@@ -189,7 +189,7 @@ options = [NOT_IN_FILE] + list(raw.columns)
 k = digest[:8]
 with panel():
     step_head(2, "Check we read your file right",
-              (f"Recognised as a **{src.name}**. " if src else "")
+              (f"Recognised as {'an' if src.name[0] in 'AEIOU' else 'a'} **{src.name}**. " if src else "")
               + f"We found **{len(suggested)} of {len(FIELDS)}** details we look for"
               + (". **The order date or the amount is missing: pick them below.**" if required_missing else
                  ". Only the order date and an amount are required; the rest unlock more of the analysis."))

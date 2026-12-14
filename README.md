@@ -10,8 +10,7 @@ per order, compares months and gives a ranked to-do list. Customer contacts are 
 analysis and nothing is stored. It is built for Indian stores (₹ lakh/crore, states and PIN codes, Tier 1/2/3
 cities, COD and RTO, the Diwali season) and works for any country.
 
-<!-- After deploying (see "Deploy it for free" below), replace the link on the next line with your app's address. -->
-**Live dashboard:** `https://YOUR-APP-NAME.streamlit.app` · **Findings report:** [reports/findings.md](reports/findings.md)
+**Live app:** [olist-analytics-phantom-codeer.streamlit.app](https://olist-analytics-phantom-codeer.streamlit.app) · **Findings report:** [reports/findings.md](reports/findings.md)
 
 ![Executive overview](docs/screenshots/overview.jpg)
 
@@ -448,7 +447,7 @@ alternatives shown.
 **1. Get the code and create a virtual environment**
 
 ```powershell
-git clone https://github.com/YOUR-USERNAME/olist-ecommerce-analytics.git
+git clone https://github.com/Phantom-codeer/olist-ecommerce-analytics.git
 cd olist-ecommerce-analytics
 python -m venv .venv
 .venv\Scripts\Activate.ps1          # Mac/Linux: source .venv/bin/activate

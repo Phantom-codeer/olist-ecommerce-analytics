@@ -126,7 +126,7 @@ _BREAKDOWN = """
     FROM orders
     WHERE {dim} IS NOT NULL
     GROUP BY 1
-    ORDER BY net_revenue DESC
+    ORDER BY net_revenue DESC, 1
 """
 
 
@@ -194,7 +194,7 @@ def analyze(prep: Prepared, lines: pd.DataFrame | None = None) -> Results:
                     orders=_q(con, """SELECT order_id, order_date, customer_id, state, region, city, city_tier,
                                              payment, channel, outcome, failed, gross_value, net_value, units,
                                              discount, delivery_days, delay_days, is_late, rating
-                                      FROM orders ORDER BY order_ts"""))
+                                      FROM orders ORDER BY order_ts, order_id"""))
         r.order_values = _q(con, """
             SELECT quantile_cont(net_value, 0.25) AS p25, median(net_value) AS median,
                    quantile_cont(net_value, 0.75) AS p75
@@ -395,7 +395,7 @@ def _customers(con, r: Results, end: date) -> None:
     mature_cutoff = pd.Timestamp(end) - pd.Timedelta(days=90)
     rep = _q(con, """
         WITH ranked AS (
-            SELECT customer_id, order_ts, row_number() OVER (PARTITION BY customer_id ORDER BY order_ts) AS rn
+            SELECT customer_id, order_ts, row_number() OVER (PARTITION BY customer_id ORDER BY order_ts, order_id) AS rn
             FROM orders WHERE NOT failed AND customer_id IS NOT NULL
         ),
         gaps AS (

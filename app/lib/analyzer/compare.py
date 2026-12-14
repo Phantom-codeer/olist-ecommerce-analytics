@@ -138,6 +138,8 @@ def to_snapshot(summary: pd.DataFrame, currency: str) -> bytes:
     cols = ["month"] + [c for c in SUM_COLS + ["customers", "profit"] if c in summary]
     out = summary[summary["source"] == "This file"][cols].copy()
     out["month"] = out["month"].dt.strftime("%Y-%m")
+    if "profit" in out:
+        out["profit"] = out["profit"].round(2)  # 271145.02, not 271145.0200000001
     out.insert(0, "currency", currency)
     out.insert(0, "summary", SNAPSHOT_MARK)
     return out.to_csv(index=False).encode("utf-8")

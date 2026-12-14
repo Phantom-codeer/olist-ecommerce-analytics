@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 # After you push the project to GitHub, put your repository link here.
-GITHUB_URL = ""
+GITHUB_URL = "https://github.com/Phantom-codeer/olist-ecommerce-analytics"
 
 QUALITY_REPORT = Path(__file__).resolve().parents[2] / "reports" / "results" / "data_quality_report.csv"
 
