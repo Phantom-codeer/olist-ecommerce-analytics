@@ -323,7 +323,7 @@ erDiagram
 | **Parquet** | Compressed column format: the app's data is ~5 MB instead of ~120 MB of CSV, so it fits in the GitHub repo and loads in about a second. |
 | **Streamlit** | Turns a Python script into a web app, and Streamlit Community Cloud hosts it for free from a GitHub repo. |
 | **Plotly** | Interactive charts with hover details, zoom and PNG export. |
-| **pytest** | 80 automated tests check the data, that the app agrees with the SQL reports, the upload engine's parsing, profit maths and recommendations, and that every page and tab loads. |
+| **pytest** | 81 automated tests check the data, that the app agrees with the SQL reports, the upload engine's parsing, profit maths and recommendations, and that every page and tab loads. |
 | **openpyxl** | Reads uploaded Excel files and writes the formatted Excel report. |
 
 ## 6. Project structure: what every file does
@@ -484,7 +484,7 @@ It opens at http://localhost:8501. (`python scripts/run_dashboard.py` does the s
 pytest
 ```
 
-Expected: `80 passed`.
+Expected: `81 passed`.
 
 **5. Explore the warehouse with SQL yourself** (optional)
 
@@ -621,7 +621,7 @@ If you want to rebuild it from scratch (the best way to really own it), follow t
 - **Action:** built a 3-layer SQL pipeline (staging → star schema → analysis) in DuckDB, wrote data quality tests
   that reconcile revenue to the cent, answered each business question in its own SQL file using CTEs and window
   functions, then built an 8-page Streamlit dashboard with filters, segment exports and a SQL playground, covered by
-  80 tests and deployed publicly. Then generalised it into an upload tool: any store's orders export (Shopify,
+  81 tests and deployed publicly. Then generalised it into an upload tool: any store's orders export (Shopify,
   Amazon, WooCommerce …) is recognised, cleaned, costed and turned into ranked recommendations.
 - **Result:** clear, quantified recommendations: fix the delivery promise (late → 2.27 ★ vs 4.29 ★), recruit
   sellers outside São Paulo (same-state orders are twice as fast), target the "High-value newcomers" and "At risk"
@@ -732,7 +732,7 @@ incrementally instead of rebuilding, and keep the dashboard on pre-aggregated ta
 Pick 2–3, and put the live link next to the project title.
 
 - Built an end-to-end analytics pipeline in **SQL (DuckDB) and Python** that models **1.5M+ raw rows** from 9 tables
-  into a star schema, guarded by **19 automated data-quality checks** and **80 pytest tests**.
+  into a star schema, guarded by **19 automated data-quality checks** and **81 pytest tests**.
 - Found that late deliveries (**6.8% of orders**) cause **33% of 1–2★ reviews** (2.27★ vs 4.29★ on time) and that
   interstate shipping doubles delivery time (15.1 vs 7.9 days); recommended route-level delivery estimates and
   regional seller recruitment.

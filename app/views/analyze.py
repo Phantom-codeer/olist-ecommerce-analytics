@@ -146,9 +146,9 @@ with panel():
             st.caption("No export at hand? Download the template (the column names we understand best) or the "
                        "sample file, fill it in and upload it.")
             with st.container(horizontal=True, gap="small"):
-                st.download_button("Template CSV", _template_csv(), "orders_template.csv", "text/csv",
+                st.download_button("Template CSV", _template_csv, "orders_template.csv", "text/csv",
                                    icon=":material/description:", on_click="ignore")
-                st.download_button("Sample orders CSV", SAMPLE.read_bytes(), SAMPLE.name, "text/csv",
+                st.download_button("Sample orders CSV", SAMPLE.read_bytes, SAMPLE.name, "text/csv",
                                    icon=":material/download:", on_click="ignore")
             st.stop()
         if up.size > MAX_MB * 1024 * 1024:

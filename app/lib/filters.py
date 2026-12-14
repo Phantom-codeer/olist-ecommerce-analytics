@@ -169,9 +169,3 @@ def scope(f: Filters) -> list[tuple[str, bool]]:
     return [(f"{f.start:%b %Y} – {f.end:%b %Y}", not default_months), states, cats]
 
 
-def describe(f: Filters) -> str:
-    parts = [f"{f.start:%b %Y} – {f.end:%b %Y}"]
-    parts.append(", ".join(f.states) if f.states else "all states")
-    parts.append(f"{len(f.categories)} categor{'y' if len(f.categories) == 1 else 'ies'}" if f.categories
-                 else "all categories")
-    return " · ".join(parts)

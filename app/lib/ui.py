@@ -8,6 +8,7 @@ Layout vocabulary (the same on every page):
   findings     a short ranked list of what the numbers say
 """
 import base64
+import functools
 import html
 import math
 import re
@@ -399,13 +400,22 @@ def kpis(items: list[Kpi], min_tile_px: int = 150, note: str | None = None) -> N
 
 
 # ---------------------------------------------------------------- charts
+def csv_bytes(df: pd.DataFrame) -> bytes:
+    return df.to_csv(index=False).encode("utf-8")
+
+
+def lazy_csv(df: pd.DataFrame):
+    """CSV for st.download_button, built only when someone presses the button (use with on_click="ignore")."""
+    return functools.partial(csv_bytes, df)
+
+
 def _data_popover(df: pd.DataFrame, file_name: str | None, label: str, dataframe_kwargs: dict) -> None:
     with st.popover(label, icon=":material/table_view:", type="tertiary"):
         st.dataframe(df, hide_index=True, width=min(980, 150 * max(3, len(df.columns))), height=min(36 * (len(df) + 1) + 3, 420),
                      **dataframe_kwargs)
         if file_name:
-            st.download_button("Download CSV", df.to_csv(index=False).encode("utf-8"), file_name=file_name,
-                               mime="text/csv", key=f"dl_{file_name}", icon=":material/download:", type="tertiary")
+            st.download_button("Download CSV", lazy_csv(df), file_name=file_name, mime="text/csv",
+                               key=f"dl_{file_name}", icon=":material/download:", type="tertiary", on_click="ignore")
 
 
 def panel_head(title: str | None, note: str | None = None, data: pd.DataFrame | None = None,

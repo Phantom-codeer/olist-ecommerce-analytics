@@ -5,7 +5,7 @@ import streamlit as st
 
 from lib import queries as q
 from lib.theme import brl, num, palette, pct
-from lib.ui import Kpi, chart, empty_state, kpis, panel_head, sheet
+from lib.ui import Kpi, chart, empty_state, kpis, lazy_csv, panel_head, sheet
 
 f = st.session_state["filters"]
 P = palette()
@@ -78,8 +78,8 @@ with sheet():
                           if "At risk (big spenders)" in seg["segment"].tolist() else 0)
     export = rfm[rfm["segment"] == choice].sort_values("monetary", ascending=False)
     c2.download_button(
-        f"Download {len(export):,} customers (CSV)", export.to_csv(index=False).encode("utf-8"),
-        file_name=f"rfm_{choice.split(' ')[0].lower()}.csv", mime="text/csv", width="stretch",
+        f"Download {len(export):,} customers (CSV)", lazy_csv(export),
+        file_name=f"rfm_{choice.split(' ')[0].lower()}.csv", mime="text/csv", width="stretch", on_click="ignore",
     )
     st.caption(f"{q.SEGMENT_ACTIONS.get(choice, '')} Customer IDs are Olist's anonymised IDs.")
 

@@ -79,3 +79,16 @@ def test_entering_costs_turns_on_profit_advice(app):
     app.session_state["az_tab"] = "To-do list"
     app.run()
     assert any(m.value.startswith(":") and "Profit" in m.value for m in app.markdown)
+
+
+def test_seller_panels_update_on_their_own(app):
+    app.switch_page("views/sellers.py")
+    app.run()
+    app.slider(key="seller_min_orders").set_value(50).run()
+    assert not app.exception, [e.value for e in app.exception]
+    app.text_input(key="seller_search").input("SP").run()
+    assert not app.exception, [e.value for e in app.exception]
+    shown = app.dataframe[-1].value
+    assert len(shown) > 0 and set(shown["seller_state"]) == {"SP"}
+    app.toggle(key="seller_only_flagged").set_value(True).run()
+    assert not app.exception
