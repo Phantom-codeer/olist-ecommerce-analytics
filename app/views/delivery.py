@@ -1,9 +1,11 @@
 """Delivery & reviews: how delivery speed and broken promises drive review scores."""
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from lib import notes
 from lib import queries as q
-from lib.theme import num, palette, pct
+from lib.theme import days, num, palette, pct, stars
 from lib.ui import Kpi, chart, empty_state, kpis, panel_head, sheet
 
 f = st.session_state["filters"]
@@ -12,15 +14,17 @@ s = q.delivery_summary(f)
 if not s.delivered_orders:
     empty_state()
 
+review_gap = s.review_late - s.review_on_time  # NaN when nothing was late (or nothing on time)
 ON_TIME, LATE = P.primary, P.orange  # identity colours, used the same way in every chart below
 
 kpis([
     Kpi("Delivered orders", num(s.delivered_orders)),
-    Kpi("Median delivery time", f"{s.median_delivery_days:.1f} days", help="From purchase to the customer's door."),
-    Kpi("Avg promised time", f"{s.avg_promised_days:.1f} days",
+    Kpi("Median delivery time", days(s.median_delivery_days), help="From purchase to the customer's door."),
+    Kpi("Avg promised time", days(s.avg_promised_days),
         help="Days between purchase and the delivery date shown at checkout."),
     Kpi("Late deliveries", pct(s.late_rate)),
-    Kpi("Review when late", f"{s.review_late:.2f} ★", f"{s.review_late - s.review_on_time:+.2f} ★ vs on time",
+    Kpi("Review when late", stars(s.review_late),
+        None if pd.isna(review_gap) else f"{review_gap:+.2f} ★ vs on time",
         help="Average review of late orders, compared with orders delivered on time or early."),
 ])
 
@@ -42,9 +46,7 @@ fig.update_layout(
     xaxis=dict(categoryorder="array", categoryarray=[str(x) for x in q.DELAY_ORDER]),
 )
 chart(fig, 380,
-      note=f"Orders arrive {s.avg_days_early:.0f} days before the promised date on average, and reviews stay above "
-           "4 ★ while the promise is kept. The moment a delivery is late, scores collapse: past 4 days late most "
-           "reviews are 1–2 stars. **Keeping the promise matters more than raw speed.**",
+      note=notes.delivery_promise(s, b),
       data=b.drop(columns="is_late"), file_name="delivery_buckets.csv",
       column_config={"share": st.column_config.NumberColumn("Share of orders", format="percent"),
                      "bad_review_rate": st.column_config.NumberColumn("1–2 star share", format="percent"),
@@ -78,13 +80,7 @@ with right, sheet():
             "freight_share": st.column_config.NumberColumn("Freight % of order", format="percent"),
         },
     )
-    if len(routes) == 2:
-        same, other = routes.iloc[0], routes.iloc[1]
-        panel_head(None,
-                   f"Same-state orders arrive in **{same.avg_delivery_days:.1f} days** vs "
-                   f"**{other.avg_delivery_days:.1f}**, and are late **{pct(same.late_rate)}** of the time vs "
-                   f"**{pct(other.late_rate)}**. Recruiting sellers outside São Paulo (or regional warehouses) would "
-                   "cut delivery times for the North and Northeast.")
+    panel_head(None, notes.routes(routes, all_states=not f.states))
 
 # ------------------------------------------------------------ geography + trend
 st.subheader("Where and when deliveries go wrong")
@@ -98,7 +94,7 @@ with left:
                       "avg %{customdata[2]:.1f} days · %{customdata[3]:.2f} ★<extra></extra>",
     ))
     fig.update_layout(title="Late delivery rate by customer state",
-                      xaxis=dict(tickformat=".0%", showgrid=True, gridcolor=P.grid),
+                      xaxis=dict(tickformat=".0%", showgrid=True, gridcolor=P.grid, rangemode="tozero"),
                       yaxis=dict(showgrid=False, dtick=1, tickfont=dict(size=11)))
     chart(fig, 640)
 with right:
@@ -118,5 +114,4 @@ with right:
     ))
     fig.update_layout(title="Average review score by month", yaxis=dict(tickformat=".1f"),
                       xaxis=dict(tickformat="%b %Y"))
-    chart(fig, 236, note="Read it with the chart above: the late-delivery spikes (Nov 2017 Black Friday, "
-                         "Feb–Mar 2018) line up with the dips in review score.")
+    chart(fig, 236, note=notes.late_months(m))

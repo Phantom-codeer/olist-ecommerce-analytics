@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from lib import notes
 from lib import queries as q
 from lib.theme import brl, num, palette, pct
 from lib.ui import Kpi, chart, empty_state, kpis, lazy_csv, panel_head, sheet
@@ -27,7 +28,7 @@ kpis([
 st.subheader("RFM segments")
 st.caption(
     "Recency (days since last order) and Monetary value (total spend) are split into five equal groups. "
-    "Because about 97% of customers buy only once, Frequency is simply one-time vs repeat. "
+    f"Because {1 - rep.repeat_rate:.0%} of customers buy only once, Frequency is simply one-time vs repeat. "
     "Recency is measured from the last day of the selected period."
 )
 total_customers, total_gmv = len(rfm), rfm["monetary"].sum()
@@ -78,7 +79,7 @@ with sheet():
                           if "At risk (big spenders)" in seg["segment"].tolist() else 0)
     export = rfm[rfm["segment"] == choice].sort_values("monetary", ascending=False)
     c2.download_button(
-        f"Download {len(export):,} customers (CSV)", lazy_csv(export),
+        f"Download {notes.plural(len(export), 'customer')} (CSV)", lazy_csv(export),
         file_name=f"rfm_{choice.split(' ')[0].lower()}.csv", mime="text/csv", width="stretch", on_click="ignore",
     )
     st.caption(f"{q.SEGMENT_ACTIONS.get(choice, '')} Customer IDs are Olist's anonymised IDs.")
@@ -98,8 +99,7 @@ with left:
     ))
     fig.update_layout(title="Share of orders from returning customers",
                       yaxis=dict(tickformat=".1%", rangemode="tozero"), xaxis=dict(tickformat="%b %Y"))
-    chart(fig, 380, note=f"Of repeat customers, **{pct(rep.same_day_repeat_share)}** placed their second order on "
-                         "the same day as the first, often a split basket rather than a true return visit.")
+    chart(fig, 380, note=notes.same_day_repeats(rep))
 
 with right:
     coh = q.cohorts(f)

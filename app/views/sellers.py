@@ -3,6 +3,7 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
+from lib import notes
 from lib import queries as q
 from lib.theme import num, palette, pct
 from lib.ui import Kpi, chart, empty_state, kpis, lazy_csv, panel_head, sheet
@@ -53,10 +54,13 @@ with left:
 def volume_vs_rating(s, n_flagged: int) -> None:
     """Moving the slider redraws only this panel, not the whole page."""
     panel_head("Volume vs customer rating per seller",
-               f"The **{n_flagged}** high-volume sellers rated under {REVIEW_FLAG} ★ are the first ones for the "
-               "seller success team to coach: their customers are also Olist's customers.")
+               notes.flagged_sellers(n_flagged, MIN_FLAG_ORDERS, REVIEW_FLAG))
     min_orders = st.slider("Show sellers with at least N orders", 5, 200, 20, step=5, key="seller_min_orders")
     pts = s[s["orders"] >= min_orders]
+    if pts.empty:
+        st.info(f"No seller has {min_orders} or more orders in this selection. Move the slider left.",
+                icon=":material/filter_alt_off:")
+        return
     is_flag = (pts["avg_review"] < REVIEW_FLAG) & (pts["orders"] >= MIN_FLAG_ORDERS)
     fig = go.Figure()
     for mask, name, color in ((~is_flag, "Other sellers", P.primary), (is_flag, f"Avg review below {REVIEW_FLAG} ★", P.orange)):

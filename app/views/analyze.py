@@ -29,6 +29,7 @@ from lib.analyzer.money import CURRENCIES, CURRENCY_LABELS, axis_unit, money
 from lib.analyzer.privacy import contact_kind, mask_frame
 from lib.analyzer.profit import Costs, default_costs, profit
 from lib.analyzer.sources import adapt, detect_source, suggest
+from lib.notes import plural
 from lib.theme import palette, pct, stars
 from lib.ui import Kpi, chart, data_view, findings, kpis, notice, panel_head, step_head
 from lib.ui import sheet as panel
@@ -266,8 +267,8 @@ def need(flag: str, what: str) -> bool:
 # ------------------------------------------------------------- step 3
 removed = int(prep.quality.loc[prep.quality["check"].str.startswith("Removed"), "rows"].sum())
 with panel():
-    step_head(3, "Your results", f"**{total_orders:,} orders** from {prep.start:%d %b %Y} to {prep.end:%d %b %Y}"
-              + (f" · {removed:,} rows skipped" if removed else "") + ". Start with the **To-do list**, then look "
+    step_head(3, "Your results", f"**{plural(total_orders, 'order')}** from {prep.start:%d %b %Y} to {prep.end:%d %b %Y}"
+              + (f" · {plural(removed, 'row')} skipped" if removed else "") + ". Start with the **To-do list**, then look "
               "through the other tabs.")
     with st.expander("What we fixed or skipped in your file"):
         left, right = st.columns([1, 1.2], gap="large")
@@ -346,13 +347,19 @@ costs = saved_costs["costs"] if costs_set else memo("defaults", (prep_key, "cost
                                                     lambda: default_costs(cur, _aov()), public=public)
 
 
+def _cost_key(name: str) -> str:
+    """Going back to the starting guesses gives the fields new keys: with the old keys the browser would keep
+    showing the numbers that were typed in."""
+    return f"az_cost_{name}_{st.session_state.get('az_reset_costs', 0)}"
+
+
 def _save_costs(currency: str, base: pd.DataFrame | None, current_overrides: tuple) -> None:
     vals = {}
     for key, _, unit, _ in COST_FIELDS:
-        v = st.session_state.get(f"az_cost_{key}")
+        v = st.session_state.get(_cost_key(key))
         vals[key] = float(v or 0) / 100 if unit == "%" else float(v or 0)
     overrides = dict(current_overrides)
-    edits = st.session_state.get("az_cost_cats")
+    edits = st.session_state.get(_cost_key("cats"))
     if base is not None and edits:
         for idx, change in edits.get("edited_rows", {}).items():
             cat, val = base.loc[int(idx), "category"], change.get("cost")
@@ -369,6 +376,7 @@ def _save_costs(currency: str, base: pd.DataFrame | None, current_overrides: tup
 def _reset_costs() -> None:
     for key in [k for k in st.session_state if str(k).startswith("az_cost")]:
         del st.session_state[key]
+    st.session_state["az_reset_costs"] = st.session_state.get("az_reset_costs", 0) + 1
 
 
 # ------------------------------------------------------------ analysis
@@ -397,12 +405,12 @@ with status_row:
                         else f"{start:%b %Y} – {end:%b %Y}")
         bits += [", ".join(sel_states[:3]) + (f" +{len(sel_states) - 3}" if len(sel_states) > 3 else "")] * bool(sel_states)
         bits += [", ".join(sel_cats[:3]) + (f" +{len(sel_cats) - 3}" if len(sel_cats) > 3 else "")] * bool(sel_cats)
-        st.html(f'<p class="focus-line"><b>Showing {int(kp["orders"]):,} of {total_orders:,} orders</b> · '
+        st.html(f'<p class="focus-line"><b>Showing {int(kp["orders"]):,} of {plural(total_orders, 'order')}</b> · '
                 + " · ".join(html.escape(b) for b in bits) + "</p>")
         st.button("Show everything", on_click=_show_everything, icon=":material/filter_alt_off:", type="tertiary",
                   key="az_reset_btn")
     else:
-        st.html(f'<p class="focus-line">Showing <b>all {total_orders:,} orders</b></p>')
+        st.html(f'<p class="focus-line">Showing <b>all {plural(total_orders, 'order')}</b></p>')
 
 
 # ================================================================= tabs
@@ -565,10 +573,10 @@ def tab_profit():
                 if unit == "%":
                     cols[i % 4].number_input(f"{label} (%)", 0.0, 100.0, round(v * 100, 2),
                                              step=1.0 if key != "payment_fee_pct" else 0.1, format="%.1f",
-                                             help=help_text, key=f"az_cost_{key}")
+                                             help=help_text, key=_cost_key(key))
                 else:
                     cols[i % 4].number_input(f"{label} ({sym})", 0.0, None, float(v), step=5.0, format="%.0f",
-                                             help=help_text, key=f"az_cost_{key}")
+                                             help=help_text, key=_cost_key(key))
             base = None
             if has.get("category"):
                 cats = sorted(prep.lines["category"].dropna().unique())
@@ -576,7 +584,7 @@ def tab_profit():
                 base = pd.DataFrame({"category": cats,
                                      "cost": [round(over.get(c, costs.product_cost_pct) * 100, 1) for c in cats]})
                 st.markdown("**Product cost by category** (optional: change the ones that differ)")
-                st.data_editor(base, hide_index=True, width="stretch", disabled=["category"], key="az_cost_cats",
+                st.data_editor(base, hide_index=True, width="stretch", disabled=["category"], key=_cost_key("cats"),
                                height=min(36 * (len(base) + 1) + 3, 320),
                                column_config={"category": st.column_config.TextColumn("Category", width="medium"),
                                               "cost": st.column_config.NumberColumn("Product cost (%)", min_value=0,

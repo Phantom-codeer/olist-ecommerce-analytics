@@ -3,6 +3,7 @@ import duckdb
 import streamlit as st
 
 from lib.db import query, run_user_sql
+from lib.notes import plural
 from lib.ui import lazy_csv, panel_head, sheet
 
 EXAMPLES = {
@@ -102,7 +103,7 @@ with left, sheet():
 
     if "sql_result" in st.session_state:
         df, truncated = st.session_state["sql_result"]
-        st.caption(f"{len(df):,} rows" + (" (first 1,000 shown)" if truncated else ""))
+        st.caption(plural(len(df), "row") + (" (first 1,000 shown)" if truncated else ""))
         st.dataframe(df, hide_index=True, width="stretch")
         st.download_button("Download result (CSV)", lazy_csv(df), file_name="query_result.csv", mime="text/csv",
                            on_click="ignore")

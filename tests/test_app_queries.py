@@ -10,6 +10,7 @@ from pipeline import config
 pytestmark = pytest.mark.skipif(not (config.APP_DATA_DIR / "orders.parquet").exists(),
                                 reason="app data not exported: run python -m pipeline.run_all")
 
+from lib import notes  # noqa: E402
 from lib import queries as q  # noqa: E402
 from lib.db import run_user_sql  # noqa: E402
 from lib.filters import Filters  # noqa: E402
@@ -94,3 +95,35 @@ def test_sandbox_rejects_anything_but_one_select(sql):
 def test_sandbox_cannot_read_local_files():
     with pytest.raises(duckdb.Error):
         run_user_sql("SELECT * FROM read_csv('pyproject.toml')")
+
+
+def test_user_sql_renames_repeated_columns():
+    df, _ = run_user_sql("SELECT * FROM orders o JOIN order_items i ON o.order_key = i.order_key LIMIT 5")
+    assert len(df) == 5 and df.columns.is_unique and {"order_key", "order_key_2"} <= set(df.columns)
+    df, _ = run_user_sql("SELECT 1 AS a, 2 AS a, 3 AS a_2, 4 AS a")
+    assert list(df.columns)[0] == "a" and "a_2" in df.columns and df.columns.is_unique
+    assert df.iloc[0].tolist() == [1, 2, 3, 4] and df["a_2"].iloc[0] == 3
+
+
+def test_monthly_growth_skips_gaps():
+    """No orders exist for Nov 2016, so December 2016 has no previous month to compare with."""
+    m = q.monthly(Filters(start=date(2016, 9, 1), end=date(2017, 2, 28))).set_index("month")["gmv_mom_growth"]
+    assert pd.isna(m[pd.Timestamp(2016, 12, 1)]) and pd.notna(m[pd.Timestamp(2017, 2, 1)])
+
+
+def test_notes_follow_the_filter():
+    bahia = Filters(DEFAULT.start, DEFAULT.end, states=("BA",))
+    assert "Saturday is the quietest" in notes.shopping_times(q.weekday_hour(DEFAULT))
+    assert "Sunday is the quietest" in notes.shopping_times(q.weekday_hour(bahia))
+    assert "Nov 2017, Feb 2018 and Mar 2018" in notes.late_months(q.monthly(DEFAULT))
+    assert "May 2018" in notes.late_months(q.monthly(bahia))
+    assert "stay above 4" in notes.delivery_promise(q.delivery_summary(DEFAULT), q.delivery_buckets(DEFAULT))
+    tiny = Filters(DEFAULT.start, DEFAULT.end, states=("BA",), categories=("Signaling and security",))
+    assert "No order in this selection arrived late" in notes.delivery_promise(q.delivery_summary(tiny),
+                                                                                q.delivery_buckets(tiny))
+    assert "levelled off" in notes.black_friday(q.monthly(DEFAULT))
+    assert "levelled off" not in notes.black_friday(q.monthly(bahia))
+
+
+def test_plural():
+    assert (notes.plural(1, "row"), notes.plural(0, "row"), notes.plural(1200, "row")) == ("1 row", "0 rows", "1,200 rows")

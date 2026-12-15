@@ -2,8 +2,9 @@
 import plotly.graph_objects as go
 import streamlit as st
 
+from lib import notes
 from lib import queries as q
-from lib.theme import brl, palette
+from lib.theme import palette
 from lib.ui import chart, empty_state, panel_head, sheet
 
 f = st.session_state["filters"]
@@ -12,12 +13,6 @@ monthly = q.monthly(f)
 if monthly.empty:
     empty_state()
 cats = q.categories(f)
-
-nov = monthly[monthly["month"].astype(str).str.startswith("2017-11")]
-nov_note = None
-if len(nov) and nov["gmv_mom_growth"].notna().all():
-    nov_note = (f"November 2017 is Black Friday: revenue moved **{nov['gmv_mom_growth'].iloc[0]:+.0%}** in one month "
-                "and fell back in December. After that, monthly revenue levelled off through 2018.")
 
 # ------------------------------------------------------------ growth
 left, right = st.columns(2, gap="medium")
@@ -42,7 +37,11 @@ with right:
     ))
     fig.update_layout(title="Revenue change vs previous month", yaxis=dict(tickformat="+.0%", zeroline=True,
                       zerolinecolor=P.axis), xaxis=dict(tickformat="%b %Y"))
-    chart(fig, 330, note=nov_note)
+    if growth.empty:
+        with sheet():
+            panel_head("Revenue change vs previous month", "Pick at least two months in a row to see the change.")
+    else:
+        chart(fig, 330, note=notes.black_friday(monthly))
 
 # ------------------------------------------------------------ categories
 st.subheader("Category mix")
@@ -62,8 +61,9 @@ with left:
                            font=dict(color=P.ink_2))
         fig.update_layout(title="Cumulative share of revenue by category rank",
                           yaxis=dict(tickformat=".0%", range=[0, 1.02]),
-                          xaxis=dict(title="Categories ranked by revenue"))
-        chart(fig, 380, note=f"**{reach_80} of {len(cats)}** categories make 80% of revenue.")
+                          xaxis=dict(title="Categories ranked by revenue", dtick=1 if len(cats) <= 10 else None))
+        chart(fig, 380, note=f"**{reach_80} of {len(cats)}** categories make 80% of revenue."
+              if len(cats) > 1 else "Only one category in this selection.")
 with right, sheet():
     panel_head("All categories", "Sort by any column. Share of revenue is drawn as a bar.")
     st.dataframe(
@@ -93,10 +93,7 @@ fig = go.Figure(go.Heatmap(
 ))
 fig.update_layout(title="Orders by weekday and hour (Brazil time)",
                   yaxis=dict(autorange="reversed", showgrid=False), xaxis=dict(showgrid=False, ticks=""))
-busiest = wh.loc[wh["orders"].idxmax()] if len(wh) else None
-chart(fig, 330, note=None if busiest is None else
-      f"Busiest hour: **{busiest.weekday} {int(busiest.hour):02d}:00**. Shopping peaks on weekday afternoons "
-      "(10:00–22:00) and is lighter on Saturdays: a guide for when to send campaigns and staff customer support.")
+chart(fig, 330, note=notes.shopping_times(wh))
 
 # ------------------------------------------------------------ payments
 st.subheader("How customers pay")
@@ -119,16 +116,10 @@ with left:
                          "aov": st.column_config.NumberColumn("Avg order (R$)", format="%.2f")})
 with right:
     card = pay[pay["payment_type"] == "Credit card"]
-    note = None
-    if len(card) >= 2:
-        lo, hi = card.iloc[0], card.iloc[-1]
-        note = (f"Customers who split a credit-card payment into {hi.installments} instalments spend "
-                f"**{brl(hi.aov)}** per order, {hi.aov / lo.aov:.1f}× those who pay in full ({brl(lo.aov)}). "
-                "Interest-free instalments are a lever for bigger baskets.")
     fig = go.Figure(go.Bar(
         x=card["installments"], y=card["aov"], marker_color=P.primary, customdata=card[["orders"]],
         hovertemplate="%{x} instalments<br>Avg order R$ %{y:,.2f}<br>%{customdata[0]:,} orders<extra></extra>",
     ))
     fig.update_layout(title="Credit card: average order value by number of instalments",
                       yaxis=dict(tickprefix="R$ "), xaxis=dict(title="Instalments"))
-    chart(fig, 300, note=note)
+    chart(fig, 300, note=notes.instalments(card))

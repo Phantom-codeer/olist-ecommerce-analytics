@@ -13,7 +13,7 @@ st.markdown(
     """
 **Business problem.** Olist is a Brazilian marketplace that connects small sellers to big online stores.
 Leadership wants to know where revenue comes from, why some customers leave bad reviews, and which
-customers and sellers to focus on. This app answers those questions from ~100k real orders (Sep 2016 – Oct 2018).
+customers and sellers to focus on. This app answers those questions from ~100k real orders (Sep 2016 – Sep 2018).
 """
 )
 if GITHUB_URL:

@@ -51,7 +51,9 @@ def monthly(f: Filters) -> pd.DataFrame:
         GROUP BY purchase_month
         ORDER BY purchase_month
     """)
-    df["gmv_mom_growth"] = df["gmv"].pct_change()
+    # A filter can leave months without orders; only compare a month with the one right before it.
+    index = df["month"].dt.year * 12 + df["month"].dt.month
+    df["gmv_mom_growth"] = df["gmv"].pct_change().where(index.diff() == 1)
     return df
 
 

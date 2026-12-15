@@ -4,6 +4,7 @@ from datetime import date
 import plotly.graph_objects as go
 import streamlit as st
 
+from lib import notes
 from lib import queries as q
 from lib.theme import brl, num, pct, stars, palette
 from lib.ui import Kpi, chart, delta_pct, delta_points, empty_state, findings, kpis, panel_head, sheet
@@ -85,15 +86,12 @@ with right:
     states = q.states(f)
     cats = q.categories(f)
     insights = []
-    if d.delivered_orders and d.review_late == d.review_late:  # not NaN
+    if d.review_late < d.review_on_time:  # False when either is NaN
         insights.append(
             f"**Late orders get punished.** {pct(d.late_rate)} of deliveries were late; those averaged "
             f"**{d.review_late:.2f}★** against **{d.review_on_time:.2f}★** for on-time orders."
         )
-    insights.append(
-        f"**Almost nobody comes back.** Only **{pct(r.repeat_rate)}** of {num(r.customers)} customers "
-        "ordered more than once. Growth depends on winning new customers."
-    )
+    insights.append(notes.repeat_headline(r))
     if len(states) and not f.states:
         top = states.iloc[0]
         se = states.loc[states.region == "Southeast", "gmv"].sum() / states.gmv.sum()
@@ -101,7 +99,7 @@ with right:
             f"**Revenue is concentrated in the Southeast.** {top.state_name} alone brings in "
             f"**{pct(top.gmv / states.gmv.sum())}** of revenue; the Southeast region **{pct(se)}**."
         )
-    if len(cats) > 10 and not f.categories:
+    if len(cats) >= 20 and not f.categories:
         insights.append(
             f"**A few categories carry the catalogue.** The top 10 of {len(cats)} categories make "
             f"**{pct(cats.iloc[9].cumulative_share)}** of revenue, led by {cats.iloc[0].category}."

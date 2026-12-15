@@ -236,14 +236,14 @@ button:active {{ transform: scale(.97); }}
 .kband {{ container-type: inline-size; animation: rise .6s var(--ease-out) both; }}
 .kgrid {{ display: grid; gap: 12px; }}
 .kpi {{ background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); padding: 16px 18px 14px;
-  min-width: 0; display: flex; flex-direction: column; gap: 3px;
+  min-width: 0; display: flex; flex-direction: column; gap: 3px; container-type: inline-size;
   transition: transform .45s var(--ease-out), box-shadow .45s var(--ease-out); }}
 .kpi:hover {{ transform: translateY(-2px); box-shadow: var(--shadow-hover); }}
 .kpi-l {{ font-size: .8rem; color: var(--ink-2); font-weight: 500; display: flex; align-items: center; gap: 4px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-.kpi-l .ic {{ width: 13px; height: 13px; color: var(--ink-3); cursor: help; }}
-.kpi-v {{ font-size: 1.85rem; font-weight: 650; letter-spacing: -.028em; color: var(--ink); line-height: 1.15;
-  white-space: nowrap; display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }}
+  line-height: 1.3; }}
+.kpi-l .ic {{ flex: none; width: 13px; height: 13px; color: var(--ink-3); cursor: help; }}
+.kpi-v {{ font-size: clamp(1.1rem, 19cqw, 1.85rem); font-weight: 650; letter-spacing: -.028em; color: var(--ink); line-height: 1.15;
+  margin-top: auto; white-space: nowrap; display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }}
 .kpi-v .ic {{ width: .6em; height: .6em; color: #ff9f0a; margin-left: 2px; }}
 .kpi-d {{ font-size: .77rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }}
@@ -266,7 +266,7 @@ button:active {{ transform: scale(.97); }}
   [data-testid="stMainBlockContainer"] {{ padding: 3.6rem 1rem 4rem; }}
   .pg h1 {{ font-size: 2rem; }}
   .scope {{ justify-content: flex-start; }}
-  .kpi-v {{ font-size: 1.55rem; }}
+  .kpi-v {{ font-size: clamp(1.1rem, 19cqw, 1.55rem); }}
   [class*="st-key-sheet-"] {{ padding: 16px 16px 10px; }}
 }}
 @media (prefers-reduced-motion: reduce) {{
@@ -472,6 +472,12 @@ def chart(fig: go.Figure, height: int = 360, *, note: str | None = None, data: p
         fig.update_xaxes(showspikes=True)
     if _monthly_x(fig):
         fig.update_xaxes(hoverformat="%b %Y")
+        months = sorted({pd.Timestamp(x) for t in fig.data for x in t.x})
+        if len(months) <= 4:  # few points: Plotly would otherwise label days or even milliseconds
+            fig.update_xaxes(tickvals=months, ticktext=[f"{d:%b %Y}" for d in months])
+        if len(months) == 1:
+            fig.update_xaxes(range=[months[0] - pd.Timedelta(days=31), months[0] + pd.Timedelta(days=31)])
+            fig.update_traces(width=pd.Timedelta(days=20).total_seconds() * 1000, selector=dict(type="bar"))
     with sheet() if framed else st.container():
         panel_head(title, note, data, file_name, data_label, **dataframe_kwargs)
         st.plotly_chart(fig, theme=None, config=PLOTLY_CONFIG, width="stretch")

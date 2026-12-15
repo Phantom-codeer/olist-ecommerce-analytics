@@ -92,15 +92,20 @@ def filter_options() -> dict:
 _DEFAULTS = {"f_months": (DEFAULT_START, DEFAULT_END), "f_states": [], "f_categories": []}
 
 
-def _save(key: str) -> None:
-    st.session_state[f"_saved_{key}"] = st.session_state[key]
+def widget_key(name: str) -> str:
+    """Each reset gives the widgets new keys. Deleting the old state is not enough: the browser keeps showing
+    its own copy of a widget whose key is unchanged, and sends the old choice back on the next page."""
+    return f"{name}_{st.session_state.get('_filter_resets', 0)}"
+
+
+def _save(name: str, key: str) -> None:
+    st.session_state[f"_saved_{name}"] = st.session_state[key]
 
 
 def _reset() -> None:
-    # Forget the widgets' state so they are rebuilt from the saved defaults.
-    for key, value in _DEFAULTS.items():
-        st.session_state[f"_saved_{key}"] = value
-        st.session_state.pop(key, None)
+    for name, value in _DEFAULTS.items():
+        st.session_state[f"_saved_{name}"] = value
+    st.session_state["_filter_resets"] = st.session_state.get("_filter_resets", 0) + 1
 
 
 def _month_label(m: str) -> str:
@@ -112,6 +117,7 @@ def filter_bar() -> Filters:
     for key, value in _DEFAULTS.items():
         st.session_state.setdefault(f"_saved_{key}", value)
     saved = {key: st.session_state[f"_saved_{key}"] for key in _DEFAULTS}
+    keys = {name: widget_key(name) for name in _DEFAULTS}
 
     st.html('<div class="ph-t">Choose what to look at</div><div class="ph-n">Every page of the case study '
             'uses these choices. Narrow the months, states or product categories, or press <strong>Show '
@@ -119,20 +125,22 @@ def filter_bar() -> Filters:
     c1, c2, c3, c4 = st.columns([2.3, 1.6, 1.8, 0.95], vertical_alignment="bottom")
     with c1:
         months = st.select_slider(
-            "Months to include", options=opts["months"], value=tuple(saved["f_months"]), key="f_months",
-            format_func=_month_label, on_change=_save, args=("f_months",),
-            help="Jan 2017 – Aug 2018 are the complete months. 2016 and Sep–Oct 2018 hold only a handful of orders.",
+            "Months to include", options=opts["months"], value=tuple(saved["f_months"]), key=keys["f_months"],
+            format_func=_month_label, on_change=_save, args=("f_months", keys["f_months"]),
+            help="Jan 2017 – Aug 2018 are the complete months. 2016 and Sep 2018 hold only a handful of orders.",
         )
     with c2:
         states = st.multiselect(
-            "Only customers in", options=list(opts["state_names"]), default=saved["f_states"], key="f_states",
+            "Only customers in", options=list(opts["state_names"]), default=saved["f_states"],
+            key=keys["f_states"],
             format_func=lambda s: f"{s} · {opts['state_names'][s]}", placeholder="All 27 states",
-            on_change=_save, args=("f_states",),
+            on_change=_save, args=("f_states", keys["f_states"]),
         )
     with c3:
         categories = st.multiselect(
             "Only these categories", options=opts["categories"], default=saved["f_categories"],
-            key="f_categories", placeholder="All categories", on_change=_save, args=("f_categories",),
+            key=keys["f_categories"], placeholder="All categories", on_change=_save,
+            args=("f_categories", keys["f_categories"]),
         )
     with c4:
         st.button("Show everything", on_click=_reset, width="stretch", help="Back to all months, states and "

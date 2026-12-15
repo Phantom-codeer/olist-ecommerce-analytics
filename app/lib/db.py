@@ -54,6 +54,18 @@ def get_sandbox_connection() -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _unique_names(names: list[str]) -> list[str]:
+    """Joins often return two columns with one name, which a table on screen can't show:
+    order_key, order_key -> order_key, order_key_2"""
+    taken, out = set(names), []
+    for name in names:
+        new, n = name, 2
+        while new in out or (new != name and new in taken):
+            new, n = f"{name}_{n}", n + 1
+        out.append(new)
+    return out
+
+
 ALLOWED_STATEMENTS = {"SELECT", "EXPLAIN"}
 
 
@@ -74,7 +86,7 @@ def run_user_sql(sql: str, max_rows: int = 1_000, timeout_s: float = 15.0) -> tu
     try:
         cursor.execute(sql)
         rows = cursor.fetchmany(max_rows + 1)
-        columns = [d[0] for d in cursor.description]
+        columns = _unique_names([d[0] for d in cursor.description])
     finally:
         timer.cancel()
         cursor.close()
