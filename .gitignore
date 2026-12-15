@@ -22,6 +22,5 @@ Thumbs.db
 .streamlit/secrets.toml
 
 # local editor / tool settings
-.claude/
 .vscode/
 .idea/
